@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 7 of 12.** The dialog previews the files it would write. Nothing is exported yet.
+**Status: step 8 of 12.** The dialog previews and validates the files it would write. Nothing is exported yet.
 
 ## Install
 
@@ -27,7 +27,7 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
    shown as description, file name and library. If there is only one, it is preselected.
    Posts that only produce setup sheets or similar are left out.
 4. **Overwrite existing files**: off by default. If it is off and any of the target files
-   already exists, nothing will be exported. (Takes effect once the export is implemented.)
+   already exists, nothing will be exported.
 5. **Preview**: the files that would be written, with their number of operations, and
    whether each is new, already exists (red) or will be replaced (orange).
 6. Click **Export**. For now this only lists the planned files and your choices.
@@ -46,7 +46,15 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
   `<setup number>-<setup>`. They are assumed to use the same tool.
 - Suppressed items are ignored.
 
-While **Export** is disabled, the red text above the preview says why.
+While **Export** is disabled, the red text above the preview says why:
+
+- no setup checked, no usable export folder, or no post processor
+- the checked setups contain no active operations
+- a folder contains operations with different tools
+- a target file already exists and overwriting is off
+- a folder on disk has the name of a target file, even if overwriting is on
+
+Operations directly under a setup are not checked for different tools.
 
 ## Unit tests
 
@@ -122,3 +130,14 @@ Run in the project directory; Fusion is not needed:
 - [ ] A file that exists in the export folder is marked red, and orange with overwrite on.
 - [ ] Changing the export folder or the post updates the marks.
 - [ ] With many files the table scrolls, and the dialog stays responsive.
+
+### Step 8: validation
+
+- [ ] A folder with two different tools disables **Export**, with both tools in the error.
+- [ ] Suppressing the operation with the other tool and reopening the dialog clears it.
+- [ ] Several operations with the same tool, also with different feeds or presets, are fine.
+- [ ] A manual NC operation in a folder is not reported as a different tool.
+- [ ] Different tools directly under a setup are not reported.
+- [ ] All existing files are listed, and checking overwrite clears the error.
+- [ ] A folder on disk named like a target file blocks the export even with overwrite on.
+- [ ] Unchecking the affected setup clears its errors.

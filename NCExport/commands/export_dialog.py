@@ -8,7 +8,8 @@ import adsk.core
 
 from ..core import preview
 from ..core.planner import make_plan
-from ..core.validation import export_problems, folder_problem
+from ..core.validation import (
+    export_problems, folder_problem, plan_problems)
 from ..fusion import posts as post_library
 from ..fusion import reader
 
@@ -20,6 +21,7 @@ PANEL_ID = 'CAMActionPanel'
 TABLE_ID = 'setups'
 PREVIEW_ID = 'preview'
 PREVIEW_COLORS = {preview.CONFLICT: '#d02020', preview.BLOCKED: '#d02020',
+                  preview.MIXED_TOOLS: '#d02020',
                   preview.REPLACE: '#c07000'}
 FOLDER_ID = 'folder'
 BROWSE_ID = 'browse'
@@ -145,7 +147,7 @@ def _build_dialog(command, setups, posts, unreadable):
     overwrite.tooltip = ('If unchecked, nothing is exported when one of the '
                          'files already exists.')
 
-    status = inputs.addTextBoxCommandInput(STATUS_ID, '', '', 3, True)
+    status = inputs.addTextBoxCommandInput(STATUS_ID, '', '', 5, True)
     status.isFullWidth = True
     _show_folder(inputs, '')
 
@@ -170,10 +172,8 @@ def _add_preview(inputs, state):
 
 
 def _show_preview(inputs, state):
-    post = _selected_post(inputs, state.posts)
-    ready = post and not folder_problem(state.folder)
     rows = preview.preview_rows(
-        _make_plan(inputs, state), state.folder if ready else '',
+        _make_plan(inputs, state), _known_folder(inputs, state),
         _is_overwrite(inputs))
     # Like the status line, only touch what really changes.
     shown = state.shown_preview
@@ -221,9 +221,21 @@ def _is_overwrite(inputs):
 
 
 def _problems(inputs, state):
-    return export_problems(
-        len(_selected_setups(inputs, state.setups)), state.folder,
-        _selected_post(inputs, state.posts))
+    selected = _selected_setups(inputs, state.setups)
+    problems = export_problems(
+        len(selected), state.folder, _selected_post(inputs, state.posts))
+    if selected:
+        problems += plan_problems(
+            _make_plan(inputs, state), _known_folder(inputs, state),
+            _is_overwrite(inputs))
+    return problems
+
+
+def _known_folder(inputs, state):
+    """The export folder, or '' while the final paths are not known."""
+    ready = (_selected_post(inputs, state.posts)
+             and not folder_problem(state.folder))
+    return state.folder if ready else ''
 
 
 def _show_folder(inputs, folder):
@@ -357,7 +369,7 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
         try:
             ui = adsk.core.Application.get().userInterface
             inputs = args.command.commandInputs
-            # The folder may have disappeared since the last validation.
+            # Folder and files may have changed on disk since the last validation.
             problems = _problems(inputs, self._state)
             if problems:
                 ui.messageBox('\n'.join(problems), COMMAND_NAME)

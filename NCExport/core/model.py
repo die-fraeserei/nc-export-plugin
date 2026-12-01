@@ -1,13 +1,14 @@
 """Plain description of the CAM browser tree, independent of Fusion."""
 
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 
 
 @dataclass(frozen=True)
 class Operation:
     id: int
     name: str
+    tool: Optional[str] = None  # None: needs no tool, e.g. manual NC
 
 
 @dataclass(frozen=True)

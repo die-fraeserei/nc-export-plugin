@@ -1,5 +1,7 @@
 """Reads CAM data from the active Fusion document."""
 
+import traceback
+
 import adsk.cam
 import adsk.core
 
@@ -48,13 +50,25 @@ def _active_operations(item):
         return []  # also covers everything inside
     operation = adsk.cam.Operation.cast(item)
     if operation:
-        return [model.Operation(operation.operationId, operation.name)]
+        return [model.Operation(
+            operation.operationId, operation.name, _tool(operation))]
     # Folders, patterns and other containers. Items that neither cut nor
     # contain anything have no children.
     if not hasattr(item, 'children'):
         return []
     return [operation for child in _children(item)
             for operation in _active_operations(child)]
+
+
+def _tool(operation):
+    """Identifies the tool by number, geometry and description, if any."""
+    try:
+        tool = operation.tool
+        return tool.description if tool else None
+    except Exception:
+        # Counts as a different tool, so the export does not just go ahead.
+        adsk.core.Application.get().log(traceback.format_exc())
+        return f'(tool of {operation.name} could not be read)'
 
 
 def _children(container):

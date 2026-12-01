@@ -61,7 +61,7 @@ Each step: implement, update `docs/usage.md` (and `design.md` if reality differs
 5. **Overwrite checkbox**.
 6. **Numbering and naming + unit tests**: `core/` and `reader`; OK shows the plan as text, no files yet. *Test: names against a real model with nested, suppressed and empty folders.*
 7. **Preview table**: file names, live updates, conflicts marked.
-8. **Validation**: conflicts, duplicate names, mixed tools in a folder abort. Open: whether the mixed tools check also covers operations directly under a setup.
+8. **Validation**: conflicts, duplicate names, mixed tools in a folder abort. Operations directly under a setup are not checked for mixed tools. Tools are compared by `Tool.description` (number, geometry, description); an unreadable tool counts as different.
 9. **Regenerate**: `cam.checkValidity()`, then regenerate only active outdated operations; abort on failure. *Test: change the model, export; suppress an operation, confirm it stays untouched.*
 10. **Post and write**: starts with a live probe that dumps NC Program parameter names (expected, unverified: `nc_program_filename`, `nc_program_name`, `nc_program_output_folder`, `nc_program_openInEditor`). Then create/reuse, staging, result summary. *Test: file count and contents versus manual posting; second export creates no duplicate NC Programs.*
 11. **Progress and cancel**: during regeneration and posting; cancel leaves the target folder untouched.

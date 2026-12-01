@@ -15,6 +15,18 @@ class Target:
     stem: str
     file_name: str
 
+    @property
+    def tools(self):
+        """The different tools used, in the order of their first use."""
+        return tuple(dict.fromkeys(
+            operation.tool for operation in self.operations
+            if operation.tool is not None))
+
+    @property
+    def has_mixed_tools(self):
+        # Operations outside of folders are assumed to share one tool.
+        return self.folder is not None and len(self.tools) > 1
+
 
 @dataclass(frozen=True)
 class Plan:

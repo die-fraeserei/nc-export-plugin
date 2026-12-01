@@ -7,6 +7,7 @@ NEW = 'new'
 REPLACE = 'will be replaced'
 CONFLICT = 'already exists'
 BLOCKED = 'a folder has this name'
+MIXED_TOOLS = 'different tools in folder'
 SKIPPED = 'skipped, no active operations'
 UNKNOWN = ''  # as long as the folder or the post is not chosen
 
@@ -28,6 +29,14 @@ def target_status(folder, file_name, overwrite):
     return REPLACE if overwrite else CONFLICT
 
 
+def _status(target, folder, overwrite):
+    if target.has_mixed_tools:
+        return MIXED_TOOLS
+    if not folder:
+        return UNKNOWN
+    return target_status(folder, target.file_name, overwrite)
+
+
 def preview_rows(plan, folder, overwrite):
     """One row per planned file, then one per skipped folder.
 
@@ -35,8 +44,7 @@ def preview_rows(plan, folder, overwrite):
     """
     rows = [
         Row(target.file_name, str(len(target.operations)),
-            target_status(folder, target.file_name, overwrite)
-            if folder else UNKNOWN)
+            _status(target, folder, overwrite))
         for target in plan.targets]
     rows += [Row(name, '0', SKIPPED) for name in plan.skipped]
     return rows

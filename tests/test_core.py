@@ -1,3 +1,4 @@
+import dataclasses
 import os
 import stat
 import tempfile
@@ -7,8 +8,9 @@ from NCExport.core import preview
 from NCExport.core.model import Folder, Operation, Setup
 from NCExport.core.naming import (
     file_name, folder_stem, sanitize, setup_stem)
-from NCExport.core.planner import make_plan
-from NCExport.core.validation import export_problems, folder_problem
+from NCExport.core.planner import Plan, make_plan
+from NCExport.core.validation import (
+    export_problems, folder_problem, plan_problems)
 
 
 def folder(name, active=True):
@@ -145,6 +147,61 @@ class ValidationTest(unittest.TestCase):
                 self.assertIn('not writable', folder_problem(path))
             finally:
                 os.chmod(path, stat.S_IRWXU)
+
+
+class PlanProblemsTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = directory.name
+        self.plan = make_plan(
+            [Setup(1, 'S', (folder('A'), folder('B')))], 'nc')
+
+    def test_no_problems(self):
+        self.assertEqual(plan_problems(self.plan, self.path, False), [])
+
+    def test_nothing_to_export(self):
+        plan = make_plan([Setup(1, 'S', (folder('A', active=False),))], 'nc')
+        self.assertIn('no active', plan_problems(plan, self.path, False)[0])
+
+    def test_all_existing_files_are_listed_unless_overwriting(self):
+        for name in ('1-1-S-A.nc', '1-2-S-B.nc'):
+            open(os.path.join(self.path, name), 'w').close()
+        problem, = plan_problems(self.plan, self.path, False)
+        self.assertIn('1-1-S-A.nc, 1-2-S-B.nc', problem)
+        self.assertEqual(plan_problems(self.plan, self.path, True), [])
+
+    def test_folder_in_the_way_blocks_even_when_overwriting(self):
+        os.mkdir(os.path.join(self.path, '1-1-S-A.nc'))
+        self.assertEqual(len(plan_problems(self.plan, self.path, True)), 1)
+
+    def test_duplicate_names_ignore_case(self):
+        a, b = self.plan.targets
+        b = dataclasses.replace(b, file_name=a.file_name.upper())
+        plan = Plan((a, b), ())
+        self.assertIn('2 files', plan_problems(plan, '', False)[0])
+
+    def mixed(self, *tools):
+        return tuple(Operation(i, 'op', tool)
+                     for i, tool in enumerate(tools))
+
+    def test_mixed_tools_in_folder(self):
+        plan = make_plan(
+            [Setup(1, 'S', (Folder(1, 'A', self.mixed('T1', 'T2', 'T1')),))],
+            'nc')
+        problem, = plan_problems(plan, '', False)
+        self.assertIn('S / A: T1; T2', problem)
+        self.assertEqual(preview.preview_rows(plan, '', False)[0].status,
+                         preview.MIXED_TOOLS)
+
+    def test_operations_without_tool_do_not_count(self):
+        plan = make_plan(
+            [Setup(1, 'S', (Folder(1, 'A', self.mixed('T1', None)),))], 'nc')
+        self.assertEqual(plan_problems(plan, '', False), [])
+
+    def test_loose_operations_are_assumed_to_share_a_tool(self):
+        plan = make_plan([Setup(1, 'S', (), self.mixed('T1', 'T2'))], 'nc')
+        self.assertEqual(plan_problems(plan, '', False), [])
 
 
 if __name__ == '__main__':
