@@ -6,6 +6,7 @@ from html import escape
 
 import adsk.core
 
+from ..core.validation import export_problems, folder_problem
 from ..fusion import reader
 
 COMMAND_ID = 'NCExport_exportCommand'
@@ -14,6 +15,9 @@ TOOLTIP = 'Export one .nc file per folder per setup'
 WORKSPACE_ID = 'CAMEnvironment'
 PANEL_ID = 'CAMActionPanel'
 TABLE_ID = 'setups'
+FOLDER_ID = 'folder'
+BROWSE_ID = 'browse'
+STATUS_ID = 'status'
 CHECKBOX_PREFIX = 'setup_check_'
 RESOURCES = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -66,6 +70,15 @@ def _show_error():
     ui.messageBox(traceback.format_exc(), COMMAND_NAME)
 
 
+class _DialogState:
+    """What one open dialog knows beyond its inputs."""
+
+    def __init__(self, setups):
+        self.setups = setups
+        self.folder = ''
+        self.shown_problems = None  # what the status line currently says
+
+
 def _build_dialog(command, setups):
     command.okButtonText = 'Export'
     # Starting another command must never trigger an export.
@@ -92,6 +105,45 @@ def _build_dialog(command, setups):
             f'setup_name_{setup.operationId}', '', label, 1, True)
         table.addCommandInput(checkbox, row, 0)
         table.addCommandInput(name, row, 1)
+
+    # Command dialogs have no directory input, so: text field plus button.
+    folder = inputs.addTextBoxCommandInput(FOLDER_ID, 'Export folder', '', 2, True)
+    browse = inputs.addBoolValueInput(BROWSE_ID, ' ', False, '', False)
+    browse.text = 'Browse...'
+    status = inputs.addTextBoxCommandInput(STATUS_ID, '', '', 2, True)
+    status.isFullWidth = True
+    _show_folder(inputs, '')
+
+
+def _show_folder(inputs, folder):
+    field = adsk.core.TextBoxCommandInput.cast(inputs.itemById(FOLDER_ID))
+    # .text, unlike .formattedText, shows special characters literally.
+    field.text = folder or '(none selected)'
+    field.tooltip = folder
+
+
+def _show_problems(inputs, state, problems):
+    # Validation runs often, and changing an input can trigger it again,
+    # so only touch the status line when its content really changes.
+    if problems == state.shown_problems:
+        return
+    state.shown_problems = problems
+    status = adsk.core.TextBoxCommandInput.cast(inputs.itemById(STATUS_ID))
+    status.formattedText = '<br>'.join(
+        f'<font color="#d02020"><b>Error:</b> {escape(problem)}</font>'
+        for problem in problems)
+
+
+def _choose_folder(initial):
+    """Asks for a folder. Returns None if the user cancels."""
+    ui = adsk.core.Application.get().userInterface
+    dialog = ui.createFolderDialog()
+    dialog.title = 'Choose the export folder'
+    if initial and not folder_problem(initial):
+        dialog.initialDirectory = initial
+    if dialog.showDialog() != adsk.core.DialogResults.DialogOK:
+        return None
+    return dialog.folder
 
 
 def _selected_setups(inputs, setups):
@@ -120,9 +172,13 @@ class _CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
 
             command = args.command
             _build_dialog(command, setups)
+            state = _DialogState(setups)
+            _show_problems(command.commandInputs, state, export_problems(
+                len(_selected_setups(command.commandInputs, setups)), ''))
             for event, handler in (
-                    (command.validateInputs, _ValidateHandler(setups)),
-                    (command.execute, _ExecuteHandler(setups)),
+                    (command.inputChanged, _InputChangedHandler(state)),
+                    (command.validateInputs, _ValidateHandler(state)),
+                    (command.execute, _ExecuteHandler(state)),
                     (command.destroy, _DestroyHandler())):
                 event.add(handler)
                 _command_handlers.append(handler)
@@ -130,15 +186,37 @@ class _CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             _show_error()
 
 
-class _ValidateHandler(adsk.core.ValidateInputsEventHandler):
-    def __init__(self, setups):
+class _InputChangedHandler(adsk.core.InputChangedEventHandler):
+    def __init__(self, state):
         super().__init__()
-        self._setups = setups
+        self._state = state
 
     def notify(self, args):
         try:
-            args.areInputsValid = bool(
-                _selected_setups(args.inputs, self._setups))
+            if args.input.id != BROWSE_ID:
+                return
+            button = adsk.core.BoolValueCommandInput.cast(args.input)
+            folder = _choose_folder(self._state.folder)
+            button.value = False
+            if folder:
+                self._state.folder = folder
+                _show_folder(args.inputs, folder)
+        except Exception:
+            _show_error()
+
+
+class _ValidateHandler(adsk.core.ValidateInputsEventHandler):
+    def __init__(self, state):
+        super().__init__()
+        self._state = state
+
+    def notify(self, args):
+        try:
+            inputs = args.inputs
+            selected = _selected_setups(inputs, self._state.setups)
+            problems = export_problems(len(selected), self._state.folder)
+            args.areInputsValid = not problems
+            _show_problems(inputs, self._state, problems)
         except Exception:
             # No message box: this event fires on every input change.
             args.areInputsValid = False
@@ -146,19 +224,26 @@ class _ValidateHandler(adsk.core.ValidateInputsEventHandler):
 
 
 class _ExecuteHandler(adsk.core.CommandEventHandler):
-    def __init__(self, setups):
+    def __init__(self, state):
         super().__init__()
-        self._setups = setups
+        self._state = state
 
     def notify(self, args):
         try:
+            ui = adsk.core.Application.get().userInterface
+            # The folder may have disappeared while the dialog was open.
+            problem = folder_problem(self._state.folder)
+            if problem:
+                ui.messageBox(problem, COMMAND_NAME)
+                return
+
             selected = _selected_setups(
-                args.command.commandInputs, self._setups)
+                args.command.commandInputs, self._state.setups)
             lines = [f'{number}. {setup.name}'
                      for number, setup in enumerate(selected, start=1)]
-            ui = adsk.core.Application.get().userInterface
             ui.messageBox(
-                'Selected setups:\n\n' + '\n'.join(lines), COMMAND_NAME)
+                'Selected setups:\n\n' + '\n'.join(lines)
+                + f'\n\nExport folder:\n{self._state.folder}', COMMAND_NAME)
         except Exception:
             _show_error()
 
