@@ -31,6 +31,7 @@ class HandOverTest(unittest.TestCase):
         adsk.core.CustomEventHandler = object
         patch = mock.patch.dict(sys.modules, {
             'adsk': adsk, 'adsk.cam': adsk.cam, 'adsk.core': adsk.core,
+            'NCExport.fusion.nc_programs': mock.MagicMock(),
             'NCExport.fusion.posts': mock.MagicMock(),
             'NCExport.fusion.reader': mock.MagicMock(),
             'NCExport.fusion.toolpaths': mock.MagicMock()})
@@ -38,7 +39,7 @@ class HandOverTest(unittest.TestCase):
         self.addCleanup(patch.stop)
         sys.modules.pop('NCExport.commands.export_job', None)
         import NCExport.fusion as package
-        for name in ('posts', 'reader', 'toolpaths'):
+        for name in ('nc_programs', 'posts', 'reader', 'toolpaths'):
             attribute = mock.patch.object(
                 package, name, mock.MagicMock(), create=True)
             attribute.start()

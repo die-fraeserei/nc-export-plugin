@@ -74,3 +74,24 @@ def _tool(operation):
 def _children(container):
     children = container.children
     return [children.item(i) for i in range(children.count)]
+
+
+def items_to_post(setup, folder_id):
+    """What to post for a folder, or for the rest of the setup if None."""
+    if folder_id is None:
+        return [child for child in _children(setup)
+                if not _is_folder(child) and _active_operations(child)]
+    items = [child for child in _children(setup)
+             if child.operationId == folder_id]
+    if not items:
+        raise LookupError('The folder no longer exists.')
+    return items
+
+
+def is_suppressed(item):
+    """Whether an item or anything that contains it is suppressed."""
+    while item and not adsk.cam.Setup.cast(item):
+        if item.isSuppressed:
+            return True
+        item = item.parent
+    return bool(item and item.isSuppressed)

@@ -29,7 +29,7 @@ Defaults I chose: numbers are not zero-padded; two targets with the same name (c
 3. **No list of "registered" posts**: walk `PostLibrary.childFolderURLs` / `childAssetURLs` from `urlByLocation(Local|Cloud)`; key the dropdown by URL. An unavailable cloud library (offline) must not break the dialog.
 4. **`CAM.postProcess` is retired**: use `ncPrograms.createInput/add`, `postConfiguration`, `NCProgram.postProcess(options)`.
 5. **Default post behavior silently omits invalid operations**: set `PostProcessExecutionBehavior_Fail`. Verify live that suppressed operations don't trigger it.
-6. **Several posts, no transaction**: post into a temp directory, move files only after all succeed, then set the NC Programs' output folder to the real target. A failed move is reported with what was and wasn't moved.
+6. **Several posts, no transaction**: post into a temp directory, after all succeed, copy into the target folder under temporary names, then put them in place; set the NC Programs' output folder to the real target. A failed move is reported with what was and wasn't moved.
 7. **Toolpath generation is asynchronous** and may stall inside a command transaction: the dialog's execute handler only collects settings and fires a custom event (when the dialog is destroyed; repeated from a worker thread if Fusion reports that it was not queued, with a token so a job runs only once); the job runs after the command ends, polling `GenerateToolpathFuture` with `adsk.doEvents()`.
 8. **Exporting changes the document**: the user must save to keep NC Programs and stored settings.
 
@@ -37,6 +37,7 @@ Defaults I chose: numbers are not zero-padded; two targets with the same name (c
 - `Application.fireCustomEvent` returned `False`, yet the event was delivered (directly or by a retry; not distinguished). Do not treat `False` as failure.
 - `PostLibrary.doesPathExist` returned `False` for the local library root, which can be listed. Do not use it as a precondition.
 - `childAssetURLs` raises "Given URL does not point to an existing folder" for a cloud library that has no folder.
+- NC Programs (found with `tools/NCProbe`): `nc_program_filename` excludes the extension, which Fusion appends. Posting overwrites without asking. Non-ASCII paths, names like `1-1-Top-A` as program name, renaming, and attributes work. `filteredOperations` was empty although posting succeeded. `operations` lists the folder plus its operations. `nc_program_openInEditor` is on by default.
 - A table's `minimumVisibleRows` must not exceed its current `maximumVisibleRows` (default 4).
 
 ## Structure
@@ -47,16 +48,17 @@ NCExport/                  # folder loaded by Fusion
   commands/export_dialog.py  # button in Manufacture, dialog, events
   commands/export_job.py     # runs the export after the dialog closed
   core/                    # no adsk imports, unit-testable
-    model.py  naming.py  planner.py  preview.py  validation.py
+    model.py  naming.py  planner.py  preview.py  files.py  validation.py
   fusion/                  # all adsk.cam access
     reader.py  posts.py  toolpaths.py  nc_programs.py  settings.py
   resources/               # icons
+tools/NCProbe/             # script that records NC Program behavior
 tests/                     # plain unittest
 docs/design.md  docs/usage.md
 ```
 Flow: `reader` (Fusion to plain dataclasses) > `planner` (targets, names) > `validation` > `toolpaths` > `nc_programs`. The preview table and the export use the same planner, so preview always equals result.
 
-NC Program reuse: attribute group `NCExport`, key = setup + folder `operationId` (setup only, for operations directly under it). Posting passes the top-level folder (or the setup's direct operations and patterns) to `operations`, so order, nesting and patterns stay native; `filteredOperations` is checked against the expected active operations.
+NC Program reuse: attribute group `NCExport`, key = setup + folder `operationId` (setup only, for operations directly under it). Posting passes the top-level folder (or the setup's direct operations and patterns) to `operations`, so order, nesting and patterns stay native; `operations` is checked for unexpected active operations. The program name, file name, post, output folder and order are set on every export, so changes made by hand in these NC Programs are lost.
 
 ## Steps
 Each step: implement, update `docs/usage.md` (and `design.md` if reality differs), **stop for your test in Fusion**.

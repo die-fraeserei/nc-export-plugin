@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 9 of 12.** **Export** brings toolpaths up to date. No files are written yet. Nothing is exported yet.
+**Status: step 10 of 12.** The export works. Progress display and remembered settings follow. Nothing is exported yet.
 
 ## Install
 
@@ -33,7 +33,13 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
 6. Click **Export**. The dialog closes, and outdated or missing toolpaths of the planned
    files are regenerated. Suppressed operations and unchecked setups are left alone. If an
    operation still has no usable toolpath, nothing is exported and the operation is named.
-   For now this only reports the result. Regenerating changes your document.
+   Then all files are posted into a temporary directory. Only if all of them succeed are
+   they put into the export folder, followed by a summary.
+
+The export creates one NC Program per file in your document, and reuses it the next time.
+Save the document to keep them. Changes you make to these NC Programs, such as their post
+processor or post properties, can be lost with the next export. Your own NC Programs are
+not touched. Files from earlier exports with other names are never deleted.
 
 ## File names
 
@@ -156,3 +162,16 @@ Run in the project directory; Fusion is not needed:
 - [ ] A failing operation is named with its error, and nothing is exported.
 - [ ] Operations with warnings are listed, but do not block.
 - [ ] Switching to another document during the generation ends the export.
+
+### Step 10: posting (use a copy of your document and an empty folder)
+
+- [ ] The exported files match the preview, and nothing else is in the folder.
+- [ ] Their contents match what Fusion posts by hand for the same folder.
+- [ ] A folder with a suppressed operation is exported without it.
+- [ ] Nested folders and patterns in a folder are included completely.
+- [ ] Operations directly under a setup are exported into one file.
+- [ ] A second export with overwrite creates no additional NC Programs.
+- [ ] After unchecking the first setup, the same NC Programs are reused with new names.
+- [ ] The output folder of the NC Programs is the export folder.
+- [ ] Your own NC Programs are unchanged.
+- [ ] No editor window opens.

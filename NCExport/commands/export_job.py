@@ -4,6 +4,7 @@ Toolpath generation may stall inside of a running command, so the dialog only
 submits a job, which a custom event runs as soon as Fusion is idle.
 """
 
+import tempfile
 import threading
 import time
 import traceback
@@ -12,9 +13,10 @@ from typing import Any, Tuple
 
 import adsk.core
 
+from ..core.files import DeliveryError, deliver
 from ..core.planner import Plan, make_plan
 from ..core.validation import folder_problem, plan_problems
-from ..fusion import posts, reader, toolpaths
+from ..fusion import nc_programs, posts, reader, toolpaths
 
 EVENT_ID = 'NCExport_runJob'
 TITLE = 'NC Export'
@@ -165,12 +167,34 @@ def _run(job):
         _aborted('The export is no longer possible:', problems)
         return
 
+    names = [target.file_name for target in plan.targets]
+    with tempfile.TemporaryDirectory(prefix='NCExport-') as staging:
+        try:
+            nc_programs.post_all(reader.active_cam(), plan, job.post, staging,
+                                 job.folder, interruption)
+        except nc_programs.PostError as error:
+            _aborted(str(error))
+            return
+        reason = interruption()
+        if reason:
+            _aborted(reason)
+            return
+        try:
+            deliver(names, staging, job.folder, job.overwrite)
+        except DeliveryError as error:
+            if error.delivered:
+                _message('\n\n'.join((
+                    f'The export is incomplete: {error}',
+                    _list('Written:', error.delivered),
+                    _list('NOT written:', error.missing))))
+            else:
+                _aborted(str(error))
+            return
+
     _message('\n\n'.join(filter(None, (
-        'All toolpaths are up to date. Writing files comes in a later step.',
-        _list('Regenerated:', result.regenerated or ('(nothing)',)),
-        _list('Operations with warnings:', result.warnings),
-        _list('Files to export:',
-              [target.file_name for target in plan.targets])))))
+        _list(f'Exported {len(names)} files to {job.folder}:', names),
+        _list('Regenerated:', result.regenerated),
+        _list('Operations with warnings:', result.warnings)))))
 
 
 def _aborted(reason, lines=()):

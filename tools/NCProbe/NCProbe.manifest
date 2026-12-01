@@ -1,0 +1,11 @@
+{
+    "autodeskProduct": "Fusion",
+    "type": "script",
+    "author": "",
+    "description": {
+        "": "Records how NC Programs behave in this Fusion version."
+    },
+    "version": "0.1.0",
+    "supportedOS": "windows|mac",
+    "editEnabled": true
+}
