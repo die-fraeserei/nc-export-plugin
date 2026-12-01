@@ -19,6 +19,7 @@ TABLE_ID = 'setups'
 FOLDER_ID = 'folder'
 BROWSE_ID = 'browse'
 POST_ID = 'post'
+OVERWRITE_ID = 'overwrite'
 STATUS_ID = 'status'
 CHECKBOX_PREFIX = 'setup_check_'
 RESOURCES = os.path.join(
@@ -127,6 +128,12 @@ def _build_dialog(command, setups, posts, unreadable):
                         + ', '.join(unreadable)
                         + '. Details are in the Text Commands window.')
 
+    # Off by default: replacing files must be a deliberate choice.
+    overwrite = inputs.addBoolValueInput(
+        OVERWRITE_ID, 'Overwrite existing files', True, '', False)
+    overwrite.tooltip = ('If unchecked, nothing is exported when one of the '
+                         'files already exists.')
+
     status = inputs.addTextBoxCommandInput(STATUS_ID, '', '', 3, True)
     status.isFullWidth = True
     _show_folder(inputs, '')
@@ -137,6 +144,12 @@ def _selected_post(inputs, posts):
     item = dropdown.selectedItem
     # Items were added in the order of posts, without separators.
     return posts[item.index] if item else None
+
+
+def _is_overwrite(inputs):
+    checkbox = adsk.core.BoolValueCommandInput.cast(
+        inputs.itemById(OVERWRITE_ID))
+    return checkbox.value
 
 
 def _problems(inputs, state):
@@ -270,12 +283,14 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
 
             selected = _selected_setups(inputs, self._state.setups)
             post = _selected_post(inputs, self._state.posts)
+            overwrite = 'yes' if _is_overwrite(inputs) else 'no'
             lines = [f'{number}. {setup.name}'
                      for number, setup in enumerate(selected, start=1)]
             ui.messageBox(
                 'Selected setups:\n\n' + '\n'.join(lines)
                 + f'\n\nExport folder:\n{self._state.folder}'
-                + f'\n\nPost processor:\n{post.label}\n{post.url}',
+                + f'\n\nPost processor:\n{post.label}\n{post.url}'
+                + f'\n\nOverwrite existing files: {overwrite}',
                 COMMAND_NAME)
         except Exception:
             _show_error()

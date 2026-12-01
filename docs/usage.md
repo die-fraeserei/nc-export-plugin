@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 4 of 12.** Setups, export folder and post processor can be selected. Nothing is exported yet.
+**Status: step 5 of 12.** The dialog inputs are complete. Nothing is exported yet.
 
 ## Install
 
@@ -26,7 +26,9 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
 3. **Post processor**: choose one of the posts from your local and cloud libraries. Each is
    shown as description, file name and library. If there is only one, it is preselected.
    Posts that only produce setup sheets or similar are left out.
-4. Click **Export**. For now this only lists your choices.
+4. **Overwrite existing files**: off by default. If it is off and any of the target files
+   already exists, nothing will be exported. (Takes effect once the export is implemented.)
+5. Click **Export**. For now this only lists your choices.
 
 While **Export** is disabled, the red text at the bottom of the dialog says why.
 
@@ -71,3 +73,9 @@ While **Export** is disabled, the red text at the bottom of the dialog says why.
 - [ ] **Export** lists the post that was chosen, with its URL.
 - [ ] The dialog opens without a noticeable delay.
 - [ ] Without an internet connection the dialog still opens and lists the local posts.
+
+### Step 5: overwrite checkbox
+
+- [ ] The checkbox is unchecked each time the dialog opens.
+- [ ] **Export** lists "no" when it is unchecked and "yes" when it is checked.
+- [ ] Toggling it does not change whether **Export** is enabled.
