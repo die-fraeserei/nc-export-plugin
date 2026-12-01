@@ -11,7 +11,7 @@ Checked against the local API stubs (Fusion 2706.1.17). Not yet run in Fusion: t
 | File name | `<SETUP-NO>-<FOLDER-NO>-<SETUP>-<FOLDER>` + the post's extension |
 | Setup number | Position among the *selected* setups, in browser order, from 1. Changing the selection can change names |
 | Folder number | Position among the setup's top-level folders, from 1. Folders without active operations produce no file but keep their number |
-| Sanitizing | Each character outside `[A-Za-z0-9]` becomes one `-` (no collapsing; umlauts too) |
+| Sanitizing | Each character outside `[A-Za-z0-9]` becomes `-` (umlauts too). Then runs of `-` in the resulting name collapse to one |
 | Nested folders | Flattened into their top-level folder's file |
 | Operations / patterns directly under a setup | One file per setup, named `<SETUP-NO>-<SETUP>` (no folder number or name). Assumed to use one tool. Not a problem or warning |
 | Suppressed items | Ignored everywhere: regeneration, tool check, posting |
@@ -40,7 +40,7 @@ NCExport/                  # folder loaded by Fusion
   NCExport.manifest
   commands/export_dialog.py  # button in Manufacture, dialog, events
   core/                    # no adsk imports, unit-testable
-    model.py  naming.py  planner.py  validation.py
+    model.py  naming.py  planner.py  preview.py  validation.py
   fusion/                  # all adsk.cam access
     reader.py  posts.py  toolpaths.py  nc_programs.py  settings.py
   resources/               # icons

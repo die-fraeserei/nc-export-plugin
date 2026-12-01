@@ -3,6 +3,7 @@ import stat
 import tempfile
 import unittest
 
+from NCExport.core import preview
 from NCExport.core.model import Folder, Operation, Setup
 from NCExport.core.naming import (
     file_name, folder_stem, sanitize, setup_stem)
@@ -32,6 +33,11 @@ class NamingTest(unittest.TestCase):
         self.assertEqual(folder_stem(1, 12, 'Top side', '6mm'),
                          '1-12-Top-side-6mm')
         self.assertEqual(setup_stem(2, 'Top side'), '2-Top-side')
+
+    def test_runs_of_dashes_collapse_in_the_whole_stem(self):
+        self.assertEqual(folder_stem(1, 2, 'Top - left', '(6mm) -- flat'),
+                         '1-2-Top-left-6mm-flat')
+        self.assertEqual(setup_stem(1, '#Top'), '1-Top')
 
     def test_extension_with_and_without_dot(self):
         self.assertEqual(file_name('a', 'nc'), 'a.nc')
@@ -77,6 +83,44 @@ class PlannerTest(unittest.TestCase):
             names([Setup(1, 'S', (folder('A'), folder('B')), loose),
                    Setup(2, 'T', (folder('A'),), loose)]),
             ['1-1-S-A.nc', '1-2-S-B.nc', '1-S.nc', '2-1-T-A.nc', '2-T.nc'])
+
+
+class PreviewTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = directory.name
+        self.plan = make_plan(
+            [Setup(1, 'S', (folder('A'), folder('B', active=False)))], 'nc')
+        self.target = os.path.join(self.path, '1-1-S-A.nc')
+
+    def status(self, overwrite=False):
+        return preview.preview_rows(
+            self.plan, self.path, overwrite)[0].status
+
+    def test_new_file(self):
+        self.assertEqual(self.status(), preview.NEW)
+
+    def test_existing_file(self):
+        open(self.target, 'w').close()
+        self.assertEqual(self.status(), preview.CONFLICT)
+        self.assertEqual(self.status(overwrite=True), preview.REPLACE)
+
+    def test_folder_with_the_same_name_cannot_be_overwritten(self):
+        os.mkdir(self.target)
+        self.assertEqual(self.status(overwrite=True), preview.BLOCKED)
+
+    def test_broken_symlink_counts_as_existing(self):
+        os.symlink(os.path.join(self.path, 'nowhere'), self.target)
+        self.assertEqual(self.status(), preview.CONFLICT)
+
+    def test_unknown_without_folder(self):
+        rows = preview.preview_rows(self.plan, '', False)
+        self.assertEqual(rows[0].status, preview.UNKNOWN)
+
+    def test_skipped_folders_come_last(self):
+        rows = preview.preview_rows(self.plan, self.path, False)
+        self.assertEqual(rows[-1], preview.Row('S / B', '0', preview.SKIPPED))
 
 
 class ValidationTest(unittest.TestCase):

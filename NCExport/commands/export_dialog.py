@@ -6,6 +6,7 @@ from html import escape
 
 import adsk.core
 
+from ..core import preview
 from ..core.planner import make_plan
 from ..core.validation import export_problems, folder_problem
 from ..fusion import posts as post_library
@@ -17,6 +18,9 @@ TOOLTIP = 'Export one .nc file per folder per setup'
 WORKSPACE_ID = 'CAMEnvironment'
 PANEL_ID = 'CAMActionPanel'
 TABLE_ID = 'setups'
+PREVIEW_ID = 'preview'
+PREVIEW_COLORS = {preview.CONFLICT: '#d02020', preview.BLOCKED: '#d02020',
+                  preview.REPLACE: '#c07000'}
 FOLDER_ID = 'folder'
 BROWSE_ID = 'browse'
 POST_ID = 'post'
@@ -80,6 +84,12 @@ class _DialogState:
     def __init__(self, setups, posts):
         self.setups = setups
         self.posts = posts
+        # Read once: the document cannot change while the dialog is open,
+        # and the preview is refreshed often. Keyed by operation ID.
+        self.contents = {setup.operationId: reader.read_setup(setup)
+                         for setup in setups}
+        self.preview_cells = []    # one tuple of inputs per preview row
+        self.shown_preview = None  # the rows the preview currently shows
         self.folder = ''
         self.shown_problems = None  # what the status line currently says
 
@@ -88,8 +98,8 @@ def _build_dialog(command, setups, posts, unreadable):
     command.okButtonText = 'Export'
     # Starting another command must never trigger an export.
     command.isExecutedWhenPreEmpted = False
-    command.setDialogInitialSize(420, 480)
-    command.setDialogMinimumSize(320, 250)
+    command.setDialogInitialSize(560, 680)
+    command.setDialogMinimumSize(420, 400)
 
     inputs = command.commandInputs
     table = inputs.addTableCommandInput(TABLE_ID, 'Setups', 2, '1:8')
@@ -138,6 +148,63 @@ def _build_dialog(command, setups, posts, unreadable):
     status = inputs.addTextBoxCommandInput(STATUS_ID, '', '', 3, True)
     status.isFullWidth = True
     _show_folder(inputs, '')
+
+
+def _add_preview(inputs, state):
+    # One row for everything that could ever be listed. Unused rows are
+    # hidden, so nothing has to be created or deleted later.
+    count = sum(len(content.folders) + bool(content.loose)
+                for content in state.contents.values())
+    table = inputs.addTableCommandInput(PREVIEW_ID, 'Preview', 3, '6:1:4')
+    table.maximumVisibleRows = 10
+    table.minimumVisibleRows = min(max(count, 2), 6)
+    children = table.commandInputs
+    for row in range(count):
+        cells = tuple(
+            children.addTextBoxCommandInput(
+                f'preview_{row}_{column}', '', '', 1, True)
+            for column in range(3))
+        for column, cell in enumerate(cells):
+            table.addCommandInput(cell, row, column)
+        state.preview_cells.append(cells)
+
+
+def _show_preview(inputs, state):
+    post = _selected_post(inputs, state.posts)
+    ready = post and not folder_problem(state.folder)
+    rows = preview.preview_rows(
+        _make_plan(inputs, state), state.folder if ready else '',
+        _is_overwrite(inputs))
+    # Like the status line, only touch what really changes.
+    shown = state.shown_preview
+    if rows == shown:
+        return
+    state.shown_preview = rows
+    for index, cells in enumerate(state.preview_cells):
+        row = rows[index] if index < len(rows) else None
+        if shown is not None:
+            before = shown[index] if index < len(shown) else None
+            if row == before:
+                continue
+        for cell in cells:
+            cell.isVisible = row is not None
+        if row:
+            name, operations, status = cells
+            name.text = row.name
+            name.tooltip = row.name  # long names are cut off
+            operations.text = row.operations
+            color = PREVIEW_COLORS.get(row.status)
+            text = escape(row.status)
+            status.formattedText = (
+                f'<font color="{color}"><b>{text}</b></font>' if color
+                else text)
+
+
+def _make_plan(inputs, state):
+    post = _selected_post(inputs, state.posts)
+    selected = _selected_setups(inputs, state.setups)
+    return make_plan([state.contents[setup.operationId] for setup in selected],
+                     post.extension if post else '')
 
 
 def _selected_post(inputs, posts):
@@ -230,6 +297,8 @@ class _CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             posts, unreadable = post_library.find_posts()
             _build_dialog(command, setups, posts, unreadable)
             state = _DialogState(setups, posts)
+            _add_preview(inputs, state)
+            _show_preview(inputs, state)
             _show_problems(inputs, state, _problems(inputs, state))
             for event, handler in (
                     (command.inputChanged, _InputChangedHandler(state)),
@@ -272,6 +341,7 @@ class _ValidateHandler(adsk.core.ValidateInputsEventHandler):
             problems = _problems(inputs, self._state)
             args.areInputsValid = not problems
             _show_problems(inputs, self._state, problems)
+            _show_preview(inputs, self._state)
         except Exception:
             # No message box: this event fires on every input change.
             args.areInputsValid = False
@@ -293,12 +363,9 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
                 ui.messageBox('\n'.join(problems), COMMAND_NAME)
                 return
 
-            selected = _selected_setups(inputs, self._state.setups)
             post = _selected_post(inputs, self._state.posts)
             overwrite = 'yes' if _is_overwrite(inputs) else 'no'
-            plan = make_plan(
-                [reader.read_setup(setup) for setup in selected],
-                post.extension)
+            plan = _make_plan(inputs, self._state)
             ui.messageBox(
                 _plan_text(plan)
                 + f'\n\nExport folder:\n{self._state.folder}'

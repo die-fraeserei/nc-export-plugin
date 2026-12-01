@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 6 of 12.** **Export** lists the files it would write. Nothing is exported yet.
+**Status: step 7 of 12.** The dialog previews the files it would write. Nothing is exported yet.
 
 ## Install
 
@@ -28,7 +28,9 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
    Posts that only produce setup sheets or similar are left out.
 4. **Overwrite existing files**: off by default. If it is off and any of the target files
    already exists, nothing will be exported. (Takes effect once the export is implemented.)
-5. Click **Export**. For now this only lists the planned files and your choices.
+5. **Preview**: the files that would be written, with their number of operations, and
+   whether each is new, already exists (red) or will be replaced (orange).
+6. Click **Export**. For now this only lists the planned files and your choices.
 
 ## File names
 
@@ -37,13 +39,14 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
 - Setups are numbered by their position among the checked setups.
 - Folders are numbered by their position in the setup. Folders without active operations
   produce no file but keep their number.
-- In names, each character other than `A-Z`, `a-z` and `0-9` becomes one `-`.
+- In names, each character other than `A-Z`, `a-z` and `0-9` becomes `-`.
+- In the resulting file name, several `-` in a row become a single `-`.
 - Nested folders, and patterns inside folders, belong to the file of their top-level folder.
 - Operations and patterns directly under a setup go into one file per setup, named
   `<setup number>-<setup>`. They are assumed to use the same tool.
 - Suppressed items are ignored.
 
-While **Export** is disabled, the red text at the bottom of the dialog says why.
+While **Export** is disabled, the red text above the preview says why.
 
 ## Unit tests
 
@@ -109,3 +112,13 @@ Run in the project directory; Fusion is not needed:
 - [ ] Operations and patterns directly under a setup are listed as one file per setup,
       without a folder number, and do not affect the numbers of the folders.
 - [ ] A pattern inside a folder counts towards that folder.
+
+### Step 7: preview
+
+- [ ] The preview lists the same files as **Export** does.
+- [ ] Checking and unchecking setups updates it immediately, including the numbers.
+- [ ] Rows no longer needed disappear completely, and come back when needed.
+- [ ] Before a post is chosen, names have no extension and no status.
+- [ ] A file that exists in the export folder is marked red, and orange with overwrite on.
+- [ ] Changing the export folder or the post updates the marks.
+- [ ] With many files the table scrolls, and the dialog stays responsive.

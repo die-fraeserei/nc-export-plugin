@@ -10,12 +10,17 @@ def sanitize(name):
 
 def setup_stem(setup_number, setup_name):
     """For the operations that are in a setup, but not in a folder."""
-    return f'{setup_number}-{sanitize(setup_name)}'
+    return _join(setup_number, setup_name)
 
 
 def folder_stem(setup_number, folder_number, setup_name, folder_name):
-    return (f'{setup_number}-{folder_number}-'
-            f'{sanitize(setup_name)}-{sanitize(folder_name)}')
+    return _join(setup_number, folder_number, setup_name, folder_name)
+
+
+def _join(*parts):
+    # Collapse dashes only after joining, so that names that start or end
+    # with a special character do not leave double dashes at the joins.
+    return re.sub('-+', '-', '-'.join(sanitize(str(part)) for part in parts))
 
 
 def file_name(stem, extension):
