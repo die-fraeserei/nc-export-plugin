@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 8 of 12.** The dialog previews and validates the files it would write. Nothing is exported yet.
+**Status: step 9 of 12.** **Export** brings toolpaths up to date. No files are written yet. Nothing is exported yet.
 
 ## Install
 
@@ -30,7 +30,10 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
    already exists, nothing will be exported.
 5. **Preview**: the files that would be written, with their number of operations, and
    whether each is new, already exists (red) or will be replaced (orange).
-6. Click **Export**. For now this only lists the planned files and your choices.
+6. Click **Export**. The dialog closes, and outdated or missing toolpaths of the planned
+   files are regenerated. Suppressed operations and unchecked setups are left alone. If an
+   operation still has no usable toolpath, nothing is exported and the operation is named.
+   For now this only reports the result. Regenerating changes your document.
 
 ## File names
 
@@ -141,3 +144,15 @@ Run in the project directory; Fusion is not needed:
 - [ ] All existing files are listed, and checking overwrite clears the error.
 - [ ] A folder on disk named like a target file blocks the export even with overwrite on.
 - [ ] Unchecking the affected setup clears its errors.
+
+### Step 9: regeneration (use a copy of your document)
+
+- [ ] With everything up to date, nothing is regenerated.
+- [ ] After a change to the model, exactly the outdated operations are regenerated.
+- [ ] An operation without a toolpath is generated.
+- [ ] A suppressed outdated operation and those in unchecked setups stay untouched.
+- [ ] A manual NC operation is neither regenerated nor reported.
+- [ ] A rest machining operation that depends on a changed one is up to date afterwards.
+- [ ] A failing operation is named with its error, and nothing is exported.
+- [ ] Operations with warnings are listed, but do not block.
+- [ ] Switching to another document during the generation ends the export.

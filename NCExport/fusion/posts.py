@@ -6,6 +6,8 @@ from dataclasses import dataclass
 import adsk.cam
 import adsk.core
 
+_MISSING_FOLDER = 'does not point to an existing folder'
+
 # Setup sheet and other helper posts do not produce machine code.
 _MACHINING = (adsk.cam.PostCapabilities.Milling
               | adsk.cam.PostCapabilities.Turning
@@ -30,11 +32,21 @@ def find_posts():
         try:
             complete = _collect(
                 library, library.urlByLocation(location), name, found)
-        except Exception:
-            _log()  # e.g. offline; must not take the other library down
-            complete = False
+        except Exception as error:
+            # Do not ask doesPathExist() beforehand: it can deny library
+            # roots that can be listed.
+            if _MISSING_FOLDER in str(error):
+                # Normal for a library that was never used.
+                adsk.core.Application.get().log(
+                    f'NC Export: the {name} post library has no folder.')
+                complete = True
+            else:
+                _log()  # must not take the other library down
+                complete = False
         if not complete:
             unreadable.append(name)
+        adsk.core.Application.get().log(
+            f'NC Export: {len(found)} posts in the {name} library.')
         posts += sorted(found, key=lambda post: post.label.lower())
     return posts, unreadable
 

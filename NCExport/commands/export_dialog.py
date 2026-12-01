@@ -12,6 +12,7 @@ from ..core.validation import (
     export_problems, folder_problem, plan_problems)
 from ..fusion import posts as post_library
 from ..fusion import reader
+from . import export_job
 
 COMMAND_ID = 'NCExport_exportCommand'
 COMMAND_NAME = 'NC Export'
@@ -281,21 +282,19 @@ def _selected_setups(inputs, setups):
     return selected
 
 
-def _plan_text(plan):
-    sections = [('Files to export', [
-        f'{target.file_name}  ({len(target.operations)} operations)'
-        for target in plan.targets] or ['(none)'])]
-    if plan.skipped:
-        sections.append(
-            ('Skipped, no active operations', list(plan.skipped)))
-    return '\n\n'.join(f'{title}:\n' + '\n'.join(lines)
-                       for title, lines in sections)
-
-
 class _CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
         try:
             ui = adsk.core.Application.get().userInterface
+            if export_job.is_running():
+                ui.messageBox('An export is still running.', COMMAND_NAME)
+                return
+            if export_job.discard_undelivered():
+                ui.messageBox(
+                    'The previous export never started, because Fusion did '
+                    'not deliver its event. Nothing was exported. Details '
+                    'are in the Text Commands window.', COMMAND_NAME)
+
             cam = reader.active_cam()
             setups = reader.setups(cam) if cam else []
             if not setups:
@@ -369,21 +368,20 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
         try:
             ui = adsk.core.Application.get().userInterface
             inputs = args.command.commandInputs
-            # Folder and files may have changed on disk since the last validation.
+            # Folder and files may have changed on disk since validation.
             problems = _problems(inputs, self._state)
             if problems:
                 ui.messageBox('\n'.join(problems), COMMAND_NAME)
                 return
 
-            post = _selected_post(inputs, self._state.posts)
-            overwrite = 'yes' if _is_overwrite(inputs) else 'no'
-            plan = _make_plan(inputs, self._state)
-            ui.messageBox(
-                _plan_text(plan)
-                + f'\n\nExport folder:\n{self._state.folder}'
-                + f'\n\nPost processor:\n{post.label}\n{post.url}'
-                + f'\n\nOverwrite existing files: {overwrite}',
-                COMMAND_NAME)
+            export_job.submit(export_job.Job(
+                adsk.core.Application.get().activeDocument,
+                tuple(setup.operationId for setup in
+                      _selected_setups(inputs, self._state.setups)),
+                self._state.folder,
+                _selected_post(inputs, self._state.posts),
+                _is_overwrite(inputs),
+                _make_plan(inputs, self._state)))
         except Exception:
             _show_error()
 
@@ -391,3 +389,7 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
 class _DestroyHandler(adsk.core.CommandEventHandler):
     def notify(self, args):
         _command_handlers.clear()
+        try:
+            export_job.run_when_idle()  # if the dialog submitted a job
+        except Exception:
+            _show_error()

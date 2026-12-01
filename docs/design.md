@@ -30,8 +30,14 @@ Defaults I chose: numbers are not zero-padded; two targets with the same name (c
 4. **`CAM.postProcess` is retired**: use `ncPrograms.createInput/add`, `postConfiguration`, `NCProgram.postProcess(options)`.
 5. **Default post behavior silently omits invalid operations**: set `PostProcessExecutionBehavior_Fail`. Verify live that suppressed operations don't trigger it.
 6. **Several posts, no transaction**: post into a temp directory, move files only after all succeed, then set the NC Programs' output folder to the real target. A failed move is reported with what was and wasn't moved.
-7. **Toolpath generation is asynchronous** and may stall inside a command transaction: the dialog's execute handler only collects settings and fires a custom event; the job runs after the command ends, polling `GenerateToolpathFuture` with `adsk.doEvents()`.
+7. **Toolpath generation is asynchronous** and may stall inside a command transaction: the dialog's execute handler only collects settings and fires a custom event (when the dialog is destroyed; repeated from a worker thread if Fusion reports that it was not queued, with a token so a job runs only once); the job runs after the command ends, polling `GenerateToolpathFuture` with `adsk.doEvents()`.
 8. **Exporting changes the document**: the user must save to keep NC Programs and stored settings.
+
+### Observed in Fusion 2706.1.17
+- `Application.fireCustomEvent` returned `False`, yet the event was delivered (directly or by a retry; not distinguished). Do not treat `False` as failure.
+- `PostLibrary.doesPathExist` returned `False` for the local library root, which can be listed. Do not use it as a precondition.
+- `childAssetURLs` raises "Given URL does not point to an existing folder" for a cloud library that has no folder.
+- A table's `minimumVisibleRows` must not exceed its current `maximumVisibleRows` (default 4).
 
 ## Structure
 ```
@@ -39,6 +45,7 @@ NCExport/                  # folder loaded by Fusion
   NCExport.py              # run/stop
   NCExport.manifest
   commands/export_dialog.py  # button in Manufacture, dialog, events
+  commands/export_job.py     # runs the export after the dialog closed
   core/                    # no adsk imports, unit-testable
     model.py  naming.py  planner.py  preview.py  validation.py
   fusion/                  # all adsk.cam access
@@ -62,7 +69,7 @@ Each step: implement, update `docs/usage.md` (and `design.md` if reality differs
 6. **Numbering and naming + unit tests**: `core/` and `reader`; OK shows the plan as text, no files yet. *Test: names against a real model with nested, suppressed and empty folders.*
 7. **Preview table**: file names, live updates, conflicts marked.
 8. **Validation**: conflicts, duplicate names, mixed tools in a folder abort. Operations directly under a setup are not checked for mixed tools. Tools are compared by `Tool.description` (number, geometry, description); an unreadable tool counts as different.
-9. **Regenerate**: `cam.checkValidity()`, then regenerate only active outdated operations; abort on failure. *Test: change the model, export; suppress an operation, confirm it stays untouched.*
+9. **Regenerate**: `cam.checkValidity()`, then regenerate only active outdated operations, repeated (max. 5 passes) because this can invalidate dependent ones; abort on failure, document switch, or if the plan changed meanwhile. *Test: change the model, export; suppress an operation, confirm it stays untouched.*
 10. **Post and write**: starts with a live probe that dumps NC Program parameter names (expected, unverified: `nc_program_filename`, `nc_program_name`, `nc_program_output_folder`, `nc_program_openInEditor`). Then create/reuse, staging, result summary. *Test: file count and contents versus manual posting; second export creates no duplicate NC Programs.*
 11. **Progress and cancel**: during regeneration and posting; cancel leaves the target folder untouched.
 12. **Remember settings**: folder, post, overwrite in a user file outside the add-in; setup selection as document attribute by `operationId`. Missing folder/post/setup falls back cleanly.
