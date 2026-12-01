@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 5 of 12.** The dialog inputs are complete. Nothing is exported yet.
+**Status: step 6 of 12.** **Export** lists the files it would write. Nothing is exported yet.
 
 ## Install
 
@@ -28,9 +28,28 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
    Posts that only produce setup sheets or similar are left out.
 4. **Overwrite existing files**: off by default. If it is off and any of the target files
    already exists, nothing will be exported. (Takes effect once the export is implemented.)
-5. Click **Export**. For now this only lists your choices.
+5. Click **Export**. For now this only lists the planned files and your choices.
+
+## File names
+
+`<setup number>-<folder number>-<setup>-<folder>`, plus the extension declared by the post.
+
+- Setups are numbered by their position among the checked setups.
+- Folders are numbered by their position in the setup. Folders without active operations
+  produce no file but keep their number.
+- In names, each character other than `A-Z`, `a-z` and `0-9` becomes one `-`.
+- Nested folders, and patterns inside folders, belong to the file of their top-level folder.
+- Operations and patterns directly under a setup go into one file per setup, named
+  `<setup number>-<setup>`. They are assumed to use the same tool.
+- Suppressed items are ignored.
 
 While **Export** is disabled, the red text at the bottom of the dialog says why.
+
+## Unit tests
+
+Run in the project directory; Fusion is not needed:
+
+    python3 -m unittest discover -s tests -t .
 
 ## Test checklist
 
@@ -44,7 +63,7 @@ While **Export** is disabled, the red text at the bottom of the dialog says why.
 ### Step 2: setup selection
 
 - [ ] All setups are listed in browser order, with their exact names.
-- [ ] Unchecking a setup renumbers the rest in the resulting list.
+- [ ] Unchecking a setup renumbers the rest in the planned file names.
 - [ ] With nothing checked, **Export** is disabled.
 - [ ] A suppressed setup is marked and cannot be checked.
 - [ ] **Cancel** shows no list, and neither does starting another command.
@@ -79,3 +98,14 @@ While **Export** is disabled, the red text at the bottom of the dialog says why.
 - [ ] The checkbox is unchecked each time the dialog opens.
 - [ ] **Export** lists "no" when it is unchecked and "yes" when it is checked.
 - [ ] Toggling it does not change whether **Export** is enabled.
+
+### Step 6: numbering and naming
+
+- [ ] File names and operation counts match the browser.
+- [ ] Operations in a nested folder count towards the top-level folder.
+- [ ] A suppressed operation is not counted.
+- [ ] An empty folder, a suppressed folder, and one with only suppressed operations are
+      listed as skipped, and the folders after them keep their numbers.
+- [ ] Operations and patterns directly under a setup are listed as one file per setup,
+      without a folder number, and do not affect the numbers of the folders.
+- [ ] A pattern inside a folder counts towards that folder.

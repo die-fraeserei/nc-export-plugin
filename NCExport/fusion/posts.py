@@ -16,6 +16,7 @@ _MACHINING = (adsk.cam.PostCapabilities.Milling
 class Post:
     url: str    # identifies the post; labels need not be stable
     label: str  # shown in the dialog
+    extension: str  # of the files it creates, as declared by the post
 
 
 def find_posts():
@@ -49,7 +50,8 @@ def _collect(library, folder, path, found):
             elif config.capability & _MACHINING:
                 name = config.description or url.leafName
                 found.append(Post(
-                    url.toString(), f'{name} ({url.leafName}) [{path}]'))
+                    url.toString(), f'{name} ({url.leafName}) [{path}]',
+                    config.extension))
         except Exception:
             _log()
             complete = False

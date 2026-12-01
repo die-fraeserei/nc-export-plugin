@@ -13,9 +13,9 @@ Checked against the local API stubs (Fusion 2706.1.17). Not yet run in Fusion: t
 | Folder number | Position among the setup's top-level folders, from 1. Folders without active operations produce no file but keep their number |
 | Sanitizing | Each character outside `[A-Za-z0-9]` becomes one `-` (no collapsing; umlauts too) |
 | Nested folders | Flattened into their top-level folder's file |
-| Loose operations / top-level patterns | Not exported; warning lists them |
+| Operations / patterns directly under a setup | One file per setup, named `<SETUP-NO>-<SETUP>` (no folder number or name). Assumed to use one tool. Not a problem or warning |
 | Suppressed items | Ignored everywhere: regeneration, tool check, posting |
-| Outdated operations | Regenerated before export, only in exported folders |
+| Outdated operations | Regenerated before export, only in exported files |
 | Failed regeneration or mixed tools in a folder | Abort before any file is written |
 | Overwrite off and a target exists | List all conflicts, write nothing |
 | NC Programs | Kept and reused, identified by attribute, not name |
@@ -49,7 +49,7 @@ docs/design.md  docs/usage.md
 ```
 Flow: `reader` (Fusion to plain dataclasses) > `planner` (targets, names) > `validation` > `toolpaths` > `nc_programs`. The preview table and the export use the same planner, so preview always equals result.
 
-NC Program reuse: attribute group `NCExport`, key = setup + folder `operationId`. Posting passes the top-level folder to `operations`, so order, nesting and patterns stay native; `filteredOperations` is checked against the expected active operations.
+NC Program reuse: attribute group `NCExport`, key = setup + folder `operationId` (setup only, for operations directly under it). Posting passes the top-level folder (or the setup's direct operations and patterns) to `operations`, so order, nesting and patterns stay native; `filteredOperations` is checked against the expected active operations.
 
 ## Steps
 Each step: implement, update `docs/usage.md` (and `design.md` if reality differs), **stop for your test in Fusion**.
@@ -61,14 +61,14 @@ Each step: implement, update `docs/usage.md` (and `design.md` if reality differs
 5. **Overwrite checkbox**.
 6. **Numbering and naming + unit tests**: `core/` and `reader`; OK shows the plan as text, no files yet. *Test: names against a real model with nested, suppressed and empty folders.*
 7. **Preview table**: file names, live updates, conflicts marked.
-8. **Validation**: conflicts, duplicate names, mixed tools abort; loose operations warn.
+8. **Validation**: conflicts, duplicate names, mixed tools in a folder abort. Open: whether the mixed tools check also covers operations directly under a setup.
 9. **Regenerate**: `cam.checkValidity()`, then regenerate only active outdated operations; abort on failure. *Test: change the model, export; suppress an operation, confirm it stays untouched.*
 10. **Post and write**: starts with a live probe that dumps NC Program parameter names (expected, unverified: `nc_program_filename`, `nc_program_name`, `nc_program_output_folder`, `nc_program_openInEditor`). Then create/reuse, staging, result summary. *Test: file count and contents versus manual posting; second export creates no duplicate NC Programs.*
 11. **Progress and cancel**: during regeneration and posting; cancel leaves the target folder untouched.
 12. **Remember settings**: folder, post, overwrite in a user file outside the add-in; setup selection as document attribute by `operationId`. Missing folder/post/setup falls back cleanly.
 
 ## Verification
-- Unit tests from step 6: `python3 -m unittest discover tests` (system Python 3.9, so `core/` stays 3.9-compatible). Cover umlauts, symbols, numbering with gaps, suppression, nesting, collisions, conflicts, mixed tools.
+- Unit tests from step 6: `python3 -m unittest discover -s tests -t .` (system Python 3.9, so `core/` stays 3.9-compatible). Cover umlauts, symbols, numbering with gaps, suppression, nesting, collisions, conflicts, mixed tools.
 - Manual checklist per step in `docs/usage.md`; final end-to-end run with two setups, several tools, and a stale toolpath.
 - Failure runs: existing file with overwrite off, broken operation, mixed tools, cancel. Target folder must be unchanged each time.
 - Check output in a simulator or air cut before machining.

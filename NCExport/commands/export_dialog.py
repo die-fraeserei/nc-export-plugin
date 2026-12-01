@@ -6,6 +6,7 @@ from html import escape
 
 import adsk.core
 
+from ..core.planner import make_plan
 from ..core.validation import export_problems, folder_problem
 from ..fusion import posts as post_library
 from ..fusion import reader
@@ -201,6 +202,17 @@ def _selected_setups(inputs, setups):
     return selected
 
 
+def _plan_text(plan):
+    sections = [('Files to export', [
+        f'{target.file_name}  ({len(target.operations)} operations)'
+        for target in plan.targets] or ['(none)'])]
+    if plan.skipped:
+        sections.append(
+            ('Skipped, no active operations', list(plan.skipped)))
+    return '\n\n'.join(f'{title}:\n' + '\n'.join(lines)
+                       for title, lines in sections)
+
+
 class _CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
         try:
@@ -284,10 +296,11 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
             selected = _selected_setups(inputs, self._state.setups)
             post = _selected_post(inputs, self._state.posts)
             overwrite = 'yes' if _is_overwrite(inputs) else 'no'
-            lines = [f'{number}. {setup.name}'
-                     for number, setup in enumerate(selected, start=1)]
+            plan = make_plan(
+                [reader.read_setup(setup) for setup in selected],
+                post.extension)
             ui.messageBox(
-                'Selected setups:\n\n' + '\n'.join(lines)
+                _plan_text(plan)
                 + f'\n\nExport folder:\n{self._state.folder}'
                 + f'\n\nPost processor:\n{post.label}\n{post.url}'
                 + f'\n\nOverwrite existing files: {overwrite}',
