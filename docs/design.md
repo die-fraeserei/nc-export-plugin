@@ -1,0 +1,74 @@
+# NC Export: Design
+
+## Context
+CAM operations are organized as setup (= holding/position) > folder (= tool). Posting each folder by hand is slow and error-prone. The add-in asks for setups, target folder and post, then exports consistently named files. The project directory is empty (greenfield, not a git repo).
+
+Checked against the local API stubs (Fusion 2706.1.17). Not yet run in Fusion: the `fusion` MCP server was unreachable.
+
+## Decisions
+| Topic | Behavior |
+|---|---|
+| File name | `<SETUP-NO>-<FOLDER-NO>-<SETUP>-<FOLDER>` + the post's extension |
+| Setup number | Position among the *selected* setups, in browser order, from 1. Changing the selection can change names |
+| Folder number | Position among the setup's top-level folders, from 1. Folders without active operations produce no file but keep their number |
+| Sanitizing | Each character outside `[A-Za-z0-9]` becomes one `-` (no collapsing; umlauts too) |
+| Nested folders | Flattened into their top-level folder's file |
+| Loose operations / top-level patterns | Not exported; warning lists them |
+| Suppressed items | Ignored everywhere: regeneration, tool check, posting |
+| Outdated operations | Regenerated before export, only in exported folders |
+| Failed regeneration or mixed tools in a folder | Abort before any file is written |
+| Overwrite off and a target exists | List all conflicts, write nothing |
+| NC Programs | Kept and reused, identified by attribute, not name |
+| Posts | Local + cloud libraries |
+
+Defaults I chose: numbers are not zero-padded; two targets with the same name (case-insensitive) abort; target folder must exist; a failed operation means `hasError` or no valid toolpath after regeneration; operations with only warnings (`hasWarning`) are exported and listed in the summary. Stale files from earlier selections are never deleted.
+
+## API gaps and workarounds
+1. **No directory input in command dialogs**: read-only text field plus "Browse..." button opening `ui.createFolderDialog()`.
+2. **Setups can't be picked with a selection input**: table with one checkbox row per setup.
+3. **No list of "registered" posts**: walk `PostLibrary.childFolderURLs` / `childAssetURLs` from `urlByLocation(Local|Cloud)`; key the dropdown by URL. An unavailable cloud library (offline) must not break the dialog.
+4. **`CAM.postProcess` is retired**: use `ncPrograms.createInput/add`, `postConfiguration`, `NCProgram.postProcess(options)`.
+5. **Default post behavior silently omits invalid operations**: set `PostProcessExecutionBehavior_Fail`. Verify live that suppressed operations don't trigger it.
+6. **Several posts, no transaction**: post into a temp directory, move files only after all succeed, then set the NC Programs' output folder to the real target. A failed move is reported with what was and wasn't moved.
+7. **Toolpath generation is asynchronous** and may stall inside a command transaction: the dialog's execute handler only collects settings and fires a custom event; the job runs after the command ends, polling `GenerateToolpathFuture` with `adsk.doEvents()`.
+8. **Exporting changes the document**: the user must save to keep NC Programs and stored settings.
+
+## Structure
+```
+NCExport/                  # folder loaded by Fusion
+  NCExport.py              # run/stop
+  NCExport.manifest
+  commands/export_dialog.py  # button in Manufacture, dialog, events
+  core/                    # no adsk imports, unit-testable
+    model.py  naming.py  planner.py  validation.py
+  fusion/                  # all adsk.cam access
+    reader.py  posts.py  toolpaths.py  nc_programs.py  settings.py
+  resources/               # icons
+tests/                     # plain unittest
+docs/design.md  docs/usage.md
+```
+Flow: `reader` (Fusion to plain dataclasses) > `planner` (targets, names) > `validation` > `toolpaths` > `nc_programs`. The preview table and the export use the same planner, so preview always equals result.
+
+NC Program reuse: attribute group `NCExport`, key = setup + folder `operationId`. Posting passes the top-level folder to `operations`, so order, nesting and patterns stay native; `filteredOperations` is checked against the expected active operations.
+
+## Steps
+Each step: implement, update `docs/usage.md` (and `design.md` if reality differs), **stop for your test in Fusion**.
+
+1. **Scaffolding**: manifest, run/stop, button in Manufacture showing a message; `docs/design.md` (from this plan), `docs/usage.md` with install instructions. *Test: load via Scripts and Add-Ins, button appears, stop removes it.*
+2. **Setup selection**: dialog with checkbox table; clear message without a CAM product or setups. *Test: setups appear in browser order.*
+3. **Directory picker**: existing, writable folder required for OK.
+4. **Post select box**: local + cloud, labelled by source. *Test: masso.cps is listed.*
+5. **Overwrite checkbox**.
+6. **Numbering and naming + unit tests**: `core/` and `reader`; OK shows the plan as text, no files yet. *Test: names against a real model with nested, suppressed and empty folders.*
+7. **Preview table**: file names, live updates, conflicts marked.
+8. **Validation**: conflicts, duplicate names, mixed tools abort; loose operations warn.
+9. **Regenerate**: `cam.checkValidity()`, then regenerate only active outdated operations; abort on failure. *Test: change the model, export; suppress an operation, confirm it stays untouched.*
+10. **Post and write**: starts with a live probe that dumps NC Program parameter names (expected, unverified: `nc_program_filename`, `nc_program_name`, `nc_program_output_folder`, `nc_program_openInEditor`). Then create/reuse, staging, result summary. *Test: file count and contents versus manual posting; second export creates no duplicate NC Programs.*
+11. **Progress and cancel**: during regeneration and posting; cancel leaves the target folder untouched.
+12. **Remember settings**: folder, post, overwrite in a user file outside the add-in; setup selection as document attribute by `operationId`. Missing folder/post/setup falls back cleanly.
+
+## Verification
+- Unit tests from step 6: `python3 -m unittest discover tests` (system Python 3.9, so `core/` stays 3.9-compatible). Cover umlauts, symbols, numbering with gaps, suppression, nesting, collisions, conflicts, mixed tools.
+- Manual checklist per step in `docs/usage.md`; final end-to-end run with two setups, several tools, and a stale toolpath.
+- Failure runs: existing file with overwrite off, broken operation, mixed tools, cancel. Target folder must be unchanged each time.
+- Check output in a simulator or air cut before machining.
