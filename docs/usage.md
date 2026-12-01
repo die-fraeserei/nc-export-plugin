@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 1 of 12.** The add-in loads and shows a button. It does not export anything yet.
+**Status: step 2 of 12.** Setups can be selected. Nothing is exported yet.
 
 ## Install
 
@@ -19,12 +19,25 @@ After code changes, stop and run the add-in again.
 
 Switch to the **Manufacture** workspace and click **NC Export** in the **Actions** panel.
 
+1. **Setups**: check the setups to export. All are checked at first, except suppressed
+   setups, which cannot be selected. At least one is required.
+   Setups are numbered by their position among the checked ones, in browser order.
+2. Click **Export**. For now this only lists the selected setups.
+
 ## Test checklist
 
 ### Step 1: scaffolding
 
 - [ ] The add-in runs without an error message.
 - [ ] The **NC Export** button appears under Manufacture > Actions.
-- [ ] Clicking it shows "NC Export is loaded."
 - [ ] Stopping the add-in removes the button.
 - [ ] Running it again adds exactly one button.
+
+### Step 2: setup selection
+
+- [ ] All setups are listed in browser order, with their exact names.
+- [ ] Unchecking a setup renumbers the rest in the resulting list.
+- [ ] With nothing checked, **Export** is disabled.
+- [ ] A suppressed setup is marked and cannot be checked.
+- [ ] **Cancel** shows no list, and neither does starting another command.
+- [ ] A document without setups shows a message instead of the dialog.
