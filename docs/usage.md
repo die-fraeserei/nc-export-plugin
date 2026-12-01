@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 3 of 12.** Setups and the export folder can be selected. Nothing is exported yet.
+**Status: step 4 of 12.** Setups, export folder and post processor can be selected. Nothing is exported yet.
 
 ## Install
 
@@ -23,7 +23,10 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
    setups, which cannot be selected. At least one is required.
    Setups are numbered by their position among the checked ones, in browser order.
 2. **Export folder**: click **Browse...** and choose an existing, writable folder.
-3. Click **Export**. For now this only lists the selected setups and the folder.
+3. **Post processor**: choose one of the posts from your local and cloud libraries. Each is
+   shown as description, file name and library. If there is only one, it is preselected.
+   Posts that only produce setup sheets or similar are left out.
+4. Click **Export**. For now this only lists your choices.
 
 While **Export** is disabled, the red text at the bottom of the dialog says why.
 
@@ -59,3 +62,12 @@ While **Export** is disabled, the red text at the bottom of the dialog says why.
       the folder does not exist.
 - [ ] Choosing another folder clears the error and enables **Export**.
 - [ ] With no setup checked, a red error says to check one.
+
+### Step 4: post processor
+
+- [ ] `masso.cps` is listed as a local post.
+- [ ] Cloud posts, if any, are listed too, including those in subfolders.
+- [ ] Without a chosen post, **Export** is disabled and a red error says to choose one.
+- [ ] **Export** lists the post that was chosen, with its URL.
+- [ ] The dialog opens without a noticeable delay.
+- [ ] Without an internet connection the dialog still opens and lists the local posts.

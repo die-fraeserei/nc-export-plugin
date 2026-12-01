@@ -14,7 +14,7 @@ def folder_problem(folder):
     return None
 
 
-def export_problems(setup_count, folder):
+def export_problems(setup_count, folder, post):
     """Every reason why the export cannot start. Empty if it can."""
     problems = []
     if not setup_count:
@@ -22,4 +22,6 @@ def export_problems(setup_count, folder):
     problem = folder_problem(folder)
     if problem:
         problems.append(problem)
+    if not post:
+        problems.append('Choose a post processor.')
     return problems

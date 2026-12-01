@@ -7,6 +7,7 @@ from html import escape
 import adsk.core
 
 from ..core.validation import export_problems, folder_problem
+from ..fusion import posts as post_library
 from ..fusion import reader
 
 COMMAND_ID = 'NCExport_exportCommand'
@@ -17,6 +18,7 @@ PANEL_ID = 'CAMActionPanel'
 TABLE_ID = 'setups'
 FOLDER_ID = 'folder'
 BROWSE_ID = 'browse'
+POST_ID = 'post'
 STATUS_ID = 'status'
 CHECKBOX_PREFIX = 'setup_check_'
 RESOURCES = os.path.join(
@@ -73,17 +75,18 @@ def _show_error():
 class _DialogState:
     """What one open dialog knows beyond its inputs."""
 
-    def __init__(self, setups):
+    def __init__(self, setups, posts):
         self.setups = setups
+        self.posts = posts
         self.folder = ''
         self.shown_problems = None  # what the status line currently says
 
 
-def _build_dialog(command, setups):
+def _build_dialog(command, setups, posts, unreadable):
     command.okButtonText = 'Export'
     # Starting another command must never trigger an export.
     command.isExecutedWhenPreEmpted = False
-    command.setDialogInitialSize(420, 400)
+    command.setDialogInitialSize(420, 480)
     command.setDialogMinimumSize(320, 250)
 
     inputs = command.commandInputs
@@ -110,9 +113,36 @@ def _build_dialog(command, setups):
     folder = inputs.addTextBoxCommandInput(FOLDER_ID, 'Export folder', '', 2, True)
     browse = inputs.addBoolValueInput(BROWSE_ID, ' ', False, '', False)
     browse.text = 'Browse...'
-    status = inputs.addTextBoxCommandInput(STATUS_ID, '', '', 2, True)
+    dropdown = inputs.addDropDownCommandInput(
+        POST_ID, 'Post processor',
+        adsk.core.DropDownStyles.TextListDropDownStyle)
+    dropdown.maxVisibleItems = 15
+    for post in posts:
+        # Only preselect when there is nothing to choose between.
+        dropdown.listItems.add(post.label, len(posts) == 1)
+    if unreadable:
+        warning = inputs.addTextBoxCommandInput('post_warning', '', '', 2, True)
+        warning.isFullWidth = True
+        warning.text = ('Some posts could not be read from: '
+                        + ', '.join(unreadable)
+                        + '. Details are in the Text Commands window.')
+
+    status = inputs.addTextBoxCommandInput(STATUS_ID, '', '', 3, True)
     status.isFullWidth = True
     _show_folder(inputs, '')
+
+
+def _selected_post(inputs, posts):
+    dropdown = adsk.core.DropDownCommandInput.cast(inputs.itemById(POST_ID))
+    item = dropdown.selectedItem
+    # Items were added in the order of posts, without separators.
+    return posts[item.index] if item else None
+
+
+def _problems(inputs, state):
+    return export_problems(
+        len(_selected_setups(inputs, state.setups)), state.folder,
+        _selected_post(inputs, state.posts))
 
 
 def _show_folder(inputs, folder):
@@ -171,10 +201,11 @@ class _CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 return
 
             command = args.command
-            _build_dialog(command, setups)
-            state = _DialogState(setups)
-            _show_problems(command.commandInputs, state, export_problems(
-                len(_selected_setups(command.commandInputs, setups)), ''))
+            inputs = command.commandInputs
+            posts, unreadable = post_library.find_posts()
+            _build_dialog(command, setups, posts, unreadable)
+            state = _DialogState(setups, posts)
+            _show_problems(inputs, state, _problems(inputs, state))
             for event, handler in (
                     (command.inputChanged, _InputChangedHandler(state)),
                     (command.validateInputs, _ValidateHandler(state)),
@@ -213,8 +244,7 @@ class _ValidateHandler(adsk.core.ValidateInputsEventHandler):
     def notify(self, args):
         try:
             inputs = args.inputs
-            selected = _selected_setups(inputs, self._state.setups)
-            problems = export_problems(len(selected), self._state.folder)
+            problems = _problems(inputs, self._state)
             args.areInputsValid = not problems
             _show_problems(inputs, self._state, problems)
         except Exception:
@@ -231,19 +261,22 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
     def notify(self, args):
         try:
             ui = adsk.core.Application.get().userInterface
-            # The folder may have disappeared while the dialog was open.
-            problem = folder_problem(self._state.folder)
-            if problem:
-                ui.messageBox(problem, COMMAND_NAME)
+            inputs = args.command.commandInputs
+            # The folder may have disappeared since the last validation.
+            problems = _problems(inputs, self._state)
+            if problems:
+                ui.messageBox('\n'.join(problems), COMMAND_NAME)
                 return
 
-            selected = _selected_setups(
-                args.command.commandInputs, self._state.setups)
+            selected = _selected_setups(inputs, self._state.setups)
+            post = _selected_post(inputs, self._state.posts)
             lines = [f'{number}. {setup.name}'
                      for number, setup in enumerate(selected, start=1)]
             ui.messageBox(
                 'Selected setups:\n\n' + '\n'.join(lines)
-                + f'\n\nExport folder:\n{self._state.folder}', COMMAND_NAME)
+                + f'\n\nExport folder:\n{self._state.folder}'
+                + f'\n\nPost processor:\n{post.label}\n{post.url}',
+                COMMAND_NAME)
         except Exception:
             _show_error()
 
