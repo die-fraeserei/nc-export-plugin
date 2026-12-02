@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: complete (step 12 of 12).** Nothing is exported yet.
+**Status: complete (step 12 of 12).**
 
 ## Install
 
