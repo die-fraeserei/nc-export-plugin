@@ -74,7 +74,7 @@ NCExport/                  # folder loaded by Fusion
   commands/progress.py       # progress dialog
   commands/export_job.py     # runs the export after the dialog closed
   core/                    # no adsk imports, unit-testable
-    model.py  naming.py  planner.py  preview.py  files.py  validation.py
+    model.py  naming.py  planner.py  preview.py  files.py  settings.py  validation.py
   fusion/                  # all adsk.cam access
     reader.py  posts.py  toolpaths.py  nc_programs.py  settings.py
   resources/               # icons
@@ -117,8 +117,7 @@ Each step: implement, update `docs/usage.md` (and `design.md` if reality differs
     Programs.*
 11. **Progress and cancel**: during regeneration and posting; cancel leaves the target folder untouched. The API cannot
     cancel a running generation, so cancelling only stops waiting for it.
-12. **Remember settings**: folder, post, overwrite in a user file outside the add-in; setup selection as document
-    attribute by `operationId`. Missing folder/post/setup falls back cleanly.
+12. **Remember settings**: folder, post, overwrite in a user file outside the add-in; setup selection as CAM product attribute, storing the *unchecked* `operationId`s so new setups start checked. Saved on Export only. Missing folder/post/setup falls back cleanly.
 
 ## Verification
 

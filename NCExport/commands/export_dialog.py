@@ -7,11 +7,13 @@ from html import escape
 import adsk.core
 
 from ..core import preview
+from ..core import settings as stored
 from ..core.planner import make_plan
 from ..core.validation import (
     export_problems, folder_problem, plan_problems)
 from ..fusion import posts as post_library
 from ..fusion import reader
+from ..fusion import settings as document_settings
 from . import export_job
 
 COMMAND_ID = 'NCExport_exportCommand'
@@ -97,7 +99,7 @@ class _DialogState:
         self.shown_problems = None  # what the status line currently says
 
 
-def _build_dialog(command, setups, posts, unreadable):
+def _build_dialog(command, setups, posts, unreadable, remembered, unchecked):
     command.okButtonText = 'Export'
     # Starting another command must never trigger an export.
     command.isExecutedWhenPreEmpted = False
@@ -116,7 +118,7 @@ def _build_dialog(command, setups, posts, unreadable):
         # The ID stays valid if setups are renamed; names need not.
         checkbox = children.addBoolValueInput(
             f'{CHECKBOX_PREFIX}{setup.operationId}', setup.name, True, '',
-            not suppressed)
+            not suppressed and setup.operationId not in unchecked)
         checkbox.isEnabled = not suppressed
         label = escape(setup.name) + (' (suppressed)' if suppressed else '')
         name = children.addTextBoxCommandInput(
@@ -134,7 +136,9 @@ def _build_dialog(command, setups, posts, unreadable):
     dropdown.maxVisibleItems = 15
     for post in posts:
         # Only preselect when there is nothing to choose between.
-        dropdown.listItems.add(post.label, len(posts) == 1)
+        dropdown.listItems.add(
+            post.label,
+            len(posts) == 1 or post.url == remembered.post_url)
     if unreadable:
         warning = inputs.addTextBoxCommandInput('post_warning', '', '', 2, True)
         warning.isFullWidth = True
@@ -142,9 +146,10 @@ def _build_dialog(command, setups, posts, unreadable):
                         + ', '.join(unreadable)
                         + '. Details are in the Text Commands window.')
 
-    # Off by default: replacing files must be a deliberate choice.
+    # Off at first: replacing files must be a deliberate choice.
     overwrite = inputs.addBoolValueInput(
-        OVERWRITE_ID, 'Overwrite existing files', True, '', False)
+        OVERWRITE_ID, 'Overwrite existing files', True, '',
+        remembered.overwrite)
     overwrite.tooltip = ('If unchecked, nothing is exported when one of the '
                          'files already exists.')
 
@@ -282,6 +287,37 @@ def _selected_setups(inputs, setups):
     return selected
 
 
+def _unchecked_setups(cam):
+    try:
+        return document_settings.unchecked_setups(cam)
+    except Exception:
+        _log()  # the dialog works without
+        return set()
+
+
+def _remember(inputs, state):
+    """Stores the settings of an export. Failing to do so is no reason to
+    stop the export."""
+    post = _selected_post(inputs, state.posts)
+    try:
+        stored.save(stored.default_path(), stored.Settings(
+            state.folder, post.url, _is_overwrite(inputs)))
+    except Exception:
+        _log()
+    checked = {setup.operationId
+               for setup in _selected_setups(inputs, state.setups)}
+    try:
+        document_settings.store_unchecked_setups(
+            reader.active_cam(),
+            {setup.operationId for setup in state.setups} - checked)
+    except Exception:
+        _log()
+
+
+def _log():
+    adsk.core.Application.get().log(traceback.format_exc())
+
+
 class _CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
         try:
@@ -306,8 +342,14 @@ class _CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             command = args.command
             inputs = command.commandInputs
             posts, unreadable = post_library.find_posts()
-            _build_dialog(command, setups, posts, unreadable)
+            remembered = stored.load(stored.default_path())
+            _build_dialog(command, setups, posts, unreadable, remembered,
+                          _unchecked_setups(cam))
             state = _DialogState(setups, posts)
+            # A folder that no longer exists is not offered again.
+            if remembered.folder and not folder_problem(remembered.folder):
+                state.folder = remembered.folder
+                _show_folder(inputs, state.folder)
             _add_preview(inputs, state)
             _show_preview(inputs, state)
             _show_problems(inputs, state, _problems(inputs, state))
@@ -374,6 +416,7 @@ class _ExecuteHandler(adsk.core.CommandEventHandler):
                 ui.messageBox('\n'.join(problems), COMMAND_NAME)
                 return
 
+            _remember(inputs, self._state)
             export_job.submit(export_job.Job(
                 adsk.core.Application.get().activeDocument,
                 tuple(setup.operationId for setup in

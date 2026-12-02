@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 11 of 12.** The export works. Remembered settings follow. Nothing is exported yet.
+**Status: complete (step 12 of 12).** Nothing is exported yet.
 
 ## Install
 
@@ -19,14 +19,14 @@ After code changes, stop and run the add-in again.
 
 Switch to the **Manufacture** workspace and click **NC Export** in the **Actions** panel.
 
-1. **Setups**: check the setups to export. All are checked at first, except suppressed
-   setups, which cannot be selected. At least one is required.
+1. **Setups**: check the setups to export. At first all are checked, then those checked at the last export,
+   but never suppressed setups, which cannot be selected. At least one is required.
    Setups are numbered by their position among the checked ones, in browser order.
 2. **Export folder**: click **Browse...** and choose an existing, writable folder.
 3. **Post processor**: choose one of the posts from your local and cloud libraries. Each is
    shown as description, file name and library. If there is only one, it is preselected.
    Posts that only produce setup sheets or similar are left out.
-4. **Overwrite existing files**: off by default. If it is off and any of the target files
+4. **Overwrite existing files**: off the first time, then as at the last export. If it is off and any of the target files
    already exists, nothing will be exported.
 5. **Preview**: the files that would be written, with their number of operations, and
    whether each is new, already exists (red) or will be replaced (orange).
@@ -61,6 +61,18 @@ not touched. Files from earlier exports with other names are never deleted.
 - Operations and patterns directly under a setup go into one file per setup, named
   `<setup number>-<setup>`. They are assumed to use the same tool.
 - Suppressed items are ignored.
+
+The add-in remembers the choices of the last export:
+
+- export folder, post processor and overwrite for all documents, in
+  `~/Library/Application Support/NCExport/settings.json` (macOS) or
+  `%APPDATA%\NCExport\settings.json` (Windows). A folder or post that no longer exists is
+  not preselected.
+- the setup selection in each document. Setups created since then are checked. Save the
+  document to keep the selection.
+
+Settings are only remembered when **Export** is clicked, not on **Cancel**. Overwrite
+is remembered as well, so check it before each export.
 
 While **Export** is disabled, the red text above the preview says why:
 
@@ -191,3 +203,13 @@ Run in the project directory; Fusion is not needed:
 - [ ] Cancelling while posting does too, also with overwrite on.
 - [ ] After cancelling, another export works.
 - [ ] The dialog is gone when the summary or an error is shown.
+
+### Step 12: remembered settings
+
+- [ ] After an export, reopening the dialog shows the same folder, post and overwrite.
+- [ ] The same holds after restarting Fusion, and in another document.
+- [ ] Each document remembers its own setup selection, once saved.
+- [ ] A setup added after the last export is checked.
+- [ ] Cancelling the dialog does not change the remembered settings.
+- [ ] A deleted export folder is not preselected; neither is a removed post.
+- [ ] A broken `settings.json` does not stop the dialog from opening.
