@@ -3,7 +3,7 @@
 Fusion add-in that exports one .nc file per folder per setup.
 See [design.md](design.md) for how it works.
 
-**Status: step 10 of 12.** The export works. Progress display and remembered settings follow. Nothing is exported yet.
+**Status: step 11 of 12.** The export works. Remembered settings follow. Nothing is exported yet.
 
 ## Install
 
@@ -36,8 +36,15 @@ Switch to the **Manufacture** workspace and click **NC Export** in the **Actions
    Then all files are posted into a temporary directory. Only if all of them succeed are
    they put into the export folder, followed by a summary.
 
+A progress dialog is shown meanwhile. **Cancel** takes effect after the current file, and
+leaves the export folder unchanged. Once files are being put into the export folder, the
+export can no longer be cancelled. Fusion offers no way to stop a running toolpath
+generation, so it can continue in the background after cancelling. Toolpaths that were
+regenerated, and NC Programs that were created or changed, remain so.
+
 The export creates one NC Program per file in your document, and reuses it the next time.
-Save the document to keep them. Changes you make to these NC Programs, such as their post
+Save the document to keep them. Fusion shows these NC Programs as out of date even right after the export,
+although their files match what posting by hand produces. The cause is unknown. Changes you make to these NC Programs, such as their post
 processor or post properties, can be lost with the next export. Your own NC Programs are
 not touched. Files from earlier exports with other names are never deleted.
 
@@ -175,3 +182,12 @@ Run in the project directory; Fusion is not needed:
 - [ ] The output folder of the NC Programs is the export folder.
 - [ ] Your own NC Programs are unchanged.
 - [ ] No editor window opens.
+
+### Step 11: progress and cancel
+
+- [ ] The dialog shows the progress of regenerating and posting.
+- [ ] Toolpaths are generated while the dialog is open.
+- [ ] Cancelling while regenerating ends the export, and the export folder is unchanged.
+- [ ] Cancelling while posting does too, also with overwrite on.
+- [ ] After cancelling, another export works.
+- [ ] The dialog is gone when the summary or an error is shown.

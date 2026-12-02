@@ -1,0 +1,11 @@
+{
+    "autodeskProduct": "Fusion",
+    "type": "script",
+    "author": "",
+    "description": {
+        "": "Finds out what marks NC Programs as out of date."
+    },
+    "version": "0.1.0",
+    "supportedOS": "windows|mac",
+    "editEnabled": true
+}

@@ -61,6 +61,7 @@ must exist; a failed operation means `hasError` or no valid toolpath after regen
   overwrites without asking. Non-ASCII paths, names like `1-1-Top-A` as program name, renaming, and attributes work.
   `filteredOperations` was empty although posting succeeded. `operations` lists the folder plus its operations.
   `nc_program_openInEditor` is on by default.
+- NC Programs posted through the API are shown as out of date in the browser, also when nothing is changed after posting (`tools/NCStatusProbe`, variants A-F). Hand-posted NC Programs carry post warnings, API-posted ones carry none. Cause unknown; the files match hand-posted ones.
 - A table's `minimumVisibleRows` must not exceed its current `maximumVisibleRows` (default 4).
 
 ## Structure
@@ -107,7 +108,7 @@ Each step: implement, update `docs/usage.md` (and `design.md` if reality differs
 8. **Validation**: conflicts, duplicate names, mixed tools in a folder abort. Operations directly under a setup are not
    checked for mixed tools. Tools are compared by `Tool.description` (number, geometry, description); an unreadable tool
    counts as different.
-9. **Regenerate**: `cam.checkValidity()`, then regenerate only active outdated operations, repeated (max. 5 passes)
+9. **Regenerate**: `cam.checkValidity()`, then regenerate only active outdated operations, waiting for the operations themselves since the future can report completion too early (and never restarting one that is generating), repeated (max. 5 passes)
    because this can invalidate dependent ones; abort on failure, document switch, or if the plan changed meanwhile.
    *Test: change the model, export; suppress an operation, confirm it stays untouched.*
 10. **Post and write**: starts with a live probe that dumps NC Program parameter names (expected, unverified:

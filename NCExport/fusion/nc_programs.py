@@ -17,10 +17,10 @@ class PostError(Exception):
     pass
 
 
-def post_all(cam, plan, post, staging, folder, should_stop):
+def post_all(cam, plan, post, staging, folder, should_stop, on_progress):
     """Posts every target of the plan into the staging directory.
 
-    Afterwards the NC Programs point to the export folder, also on failure.
+    Calls on_progress(done, total) before each file. Afterwards the NC Programs point to the export folder, also on failure.
     """
     library = adsk.cam.CAMManager.get().libraryManager.postLibrary
     config = library.postConfigurationAtURL(adsk.core.URL.create(post.url))
@@ -31,7 +31,8 @@ def post_all(cam, plan, post, staging, folder, should_stop):
     existing = _existing(cam)
     touched = []
     try:
-        for target in plan.targets:
+        for done, target in enumerate(plan.targets):
+            on_progress(done, len(plan.targets))
             reason = should_stop()
             if reason:
                 raise PostError(reason)

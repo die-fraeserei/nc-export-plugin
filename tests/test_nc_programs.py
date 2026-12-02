@@ -107,6 +107,7 @@ class PostAllTest(unittest.TestCase):
         import NCExport.fusion as package
         package.reader = importlib.import_module('NCExport.fusion.reader')
         self.module = importlib.import_module('NCExport.fusion.nc_programs')
+        self.progress = []
         self.items = [FakeOperation(10)]
         for name, value in (
                 ('setups', lambda cam: [SimpleNamespace(operationId=1),
@@ -127,7 +128,8 @@ class PostAllTest(unittest.TestCase):
             os.remove(os.path.join(self.staging, name))
         self.module.post_all(
             self.cam, make_plan(setups or self.setups, '.nc'),
-            SimpleNamespace(url='u', label='l'), self.staging, '/out', stop)
+            SimpleNamespace(url='u', label='l'), self.staging, '/out', stop,
+            lambda *progress: self.progress.append(progress))
 
     def test_posts_every_target(self):
         self.post()
@@ -138,6 +140,7 @@ class PostAllTest(unittest.TestCase):
         self.assertIs(program.value('openInEditor'), False)
         self.assertIs(program.value('postToFusionTeam'), False)
         self.assertEqual(program.value('name'), '1-1-S-A')
+        self.assertEqual(self.progress, [(0, 2), (1, 2)])
 
     def test_output_folder_is_the_export_folder_afterwards(self):
         self.post()

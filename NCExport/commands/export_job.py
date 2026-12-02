@@ -17,6 +17,7 @@ from ..core.files import DeliveryError, deliver
 from ..core.planner import Plan, make_plan
 from ..core.validation import folder_problem, plan_problems
 from ..fusion import nc_programs, posts, reader, toolpaths
+from .progress import Progress
 
 EVENT_ID = 'NCExport_runJob'
 TITLE = 'NC Export'
@@ -123,83 +124,90 @@ class _RunHandler(adsk.core.CustomEventHandler):
 
 
 def _run(job):
+    with Progress(TITLE) as progress:
+        text = _execute(job, progress)
+    # Only now, so that the progress dialog does not cover the message.
+    _message(text)
+
+
+def _execute(job, progress):
+    """Does the export and returns the message for the user."""
     def interruption():
         if _is_stopped:
             return 'The add-in was stopped.'
+        if progress.is_cancelled():
+            return 'The export was cancelled.'
         if adsk.core.Application.get().activeDocument != job.document:
             return 'Another document was activated.'
         return ''
 
     reason = interruption()
     if reason:
-        _aborted(reason)
-        return
+        return _aborted(reason)
 
     result = toolpaths.regenerate(
         reader.active_cam(),
         [operation.id for target in job.plan.targets
          for operation in target.operations],
-        interruption)
+        interruption,
+        lambda done, total: progress.update(
+            f'Regenerating toolpaths: {done} of {total} done', done, total))
 
     reason = result.unchecked or interruption()
     if reason:
-        _aborted(reason)
-        return
+        return _aborted(reason)
     if result.failed:
-        _aborted('These operations have no usable toolpath:', result.failed)
-        return
+        return _aborted('These operations have no usable toolpath:', result.failed)
 
     # Document and disk may have changed while toolpaths were generated.
     setups = {setup.operationId: setup
               for setup in reader.setups(reader.active_cam())}
     if not all(setup_id in setups for setup_id in job.setup_ids):
-        _aborted('A setup was deleted during the export.')
-        return
+        return _aborted('A setup was deleted during the export.')
     plan = make_plan([reader.read_setup(setups[setup_id])
                       for setup_id in job.setup_ids], job.post.extension)
     if plan != job.plan:
-        _aborted('The operations were changed during the export.')
-        return
+        return _aborted('The operations were changed during the export.')
     problem = folder_problem(job.folder)
     problems = [problem] if problem else plan_problems(
         plan, job.folder, job.overwrite)
     if problems:
-        _aborted('The export is no longer possible:', problems)
-        return
+        return _aborted('The export is no longer possible:', problems)
 
     names = [target.file_name for target in plan.targets]
     with tempfile.TemporaryDirectory(prefix='NCExport-') as staging:
         try:
             nc_programs.post_all(reader.active_cam(), plan, job.post, staging,
-                                 job.folder, interruption)
+                                 job.folder, interruption,
+                                 lambda done, total: progress.update(
+                                     f'Posting file {done + 1} of {total}',
+                                     done, total))
         except nc_programs.PostError as error:
-            _aborted(str(error))
-            return
+            return _aborted(str(error))
+        # Last chance to cancel: files are put in place without interruption.
+        progress.update('Writing files', len(names), len(names))
         reason = interruption()
         if reason:
-            _aborted(reason)
-            return
+            return _aborted(reason)
         try:
             deliver(names, staging, job.folder, job.overwrite)
         except DeliveryError as error:
             if error.delivered:
-                _message('\n\n'.join((
+                return '\n\n'.join((
                     f'The export is incomplete: {error}',
                     _list('Written:', error.delivered),
-                    _list('NOT written:', error.missing))))
-            else:
-                _aborted(str(error))
-            return
+                    _list('NOT written:', error.missing)))
+            return _aborted(str(error))
 
-    _message('\n\n'.join(filter(None, (
+    return '\n\n'.join(filter(None, (
         _list(f'Exported {len(names)} files to {job.folder}:', names),
         _list('Regenerated:', result.regenerated),
-        _list('Operations with warnings:', result.warnings)))))
+        _list('Operations with warnings:', result.warnings))))
 
 
 def _aborted(reason, lines=()):
-    _message(_list(reason, lines) if lines else reason,
-             'Nothing was exported.\n\n')
+    return ('Nothing was exported.\n\n'
+            + (_list(reason, lines) if lines else reason))
 
 
 def _list(title, lines):
@@ -214,6 +222,6 @@ def _list(title, lines):
     return '\n'.join([title] + lines)
 
 
-def _message(text, prefix=''):
+def _message(text):
     ui = adsk.core.Application.get().userInterface
-    ui.messageBox(prefix + text, TITLE)
+    ui.messageBox(text, TITLE)

@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 .env
 tools/NCProbe/report.txt
+tools/NCStatusProbe/report.txt
+tools/NCStatusProbe/out/
