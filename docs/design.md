@@ -83,7 +83,7 @@ tools/commit_msg.py        # Conventional Commits check (CI and git hook)
 tests/                     # plain unittest
 docs/design.md  docs/usage.md
 .githooks/commit-msg       # local hook, rejects non-conventional commit messages
-.github/workflows/         # ci.yml (commit check, tests, release), pr-title.yml (contributions)
+.github/workflows/         # ci.yml: commit and PR title check, tests, release
 .github/dependabot.yml     # weekly GitHub Actions updates
 release-please-config.json  .release-please-manifest.json  CHANGELOG.md (generated)
 ```
@@ -118,8 +118,8 @@ Checks, all using the same pattern:
 - The `commits` job in `.github/workflows/ci.yml` checks every subject pushed to `main`. GitHub cannot refuse the
   push itself, but a failure stops the release jobs, so the commit never reaches a release. Fix it by rewording before
   more commits pile up, or accept that it is left out of the changelog.
-- Contributions come as pull requests, are squash-merged with the PR title as commit message, and
-  `.github/workflows/pr-title.yml` checks that title.
+- Contributions come as pull requests, are squash-merged with the PR title as commit message, and the `pr-title`
+  job in `ci.yml` checks that title with the same script.
 - Dependabot (`.github/dependabot.yml`) opens one weekly PR for GitHub Actions updates, titled `ci: ...`, so it passes
   the title check and triggers no release. The add-in has no Python dependencies besides the standard library and
   Fusion's `adsk`; add a `pip` entry once that changes.

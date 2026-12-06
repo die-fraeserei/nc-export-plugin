@@ -54,7 +54,7 @@ Details are in the [usage guide](docs/usage.md).
 | [tools/NCStatusProbe/](tools/NCStatusProbe) | Script that investigates the "out of date" marker of NC Programs                      |
 | [tools/commit_msg.py](tools/commit_msg.py)  | Conventional Commits check, used by CI and the git hook                               |
 | [.githooks/](.githooks)                     | `commit-msg` hook that rejects non-conventional commit messages                       |
-| [.github/workflows/](.github/workflows)     | CI: commit check, unit tests, Release Please, release zip; PR title check             |
+| [.github/workflows/](.github/workflows)     | CI: commit and PR title check, unit tests, Release Please, release zip           |
 | [.github/dependabot.yml](.github/dependabot.yml) | Weekly Dependabot updates for GitHub Actions                                     |
 | [LICENSE](LICENSE)                          | MIT license                                                                           |
 

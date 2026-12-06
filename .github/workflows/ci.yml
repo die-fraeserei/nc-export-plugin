@@ -29,14 +29,26 @@ jobs:
           fi
           git log --format=%s $range | python3 tools/commit_msg.py
 
-  tests:
-    name: Unit tests
+  pr-title:
+    # Contributions are squash-merged, so the PR title becomes the commit on main.
+    name: Conventional PR title
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.9'
+      - name: Check PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python3 tools/commit_msg.py "$TITLE"
+
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    # Python 3.9 is the oldest version core/ supports. setup-python has no 3.9 for current Ubuntu runners,
+    # so the tests run in the official image instead.
+    container: python:3.9-slim
+    steps:
+      - uses: actions/checkout@v4
       - run: python -m unittest discover -s tests -t .
 
   release-please:
