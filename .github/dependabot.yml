@@ -10,4 +10,5 @@ updates:
       github-actions:
         patterns: ["*"]
     commit-message:
-      prefix: ci
+      prefix: chore
+      include: scope

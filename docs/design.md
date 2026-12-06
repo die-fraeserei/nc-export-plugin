@@ -120,7 +120,7 @@ Checks, all using the same pattern:
   more commits pile up, or accept that it is left out of the changelog.
 - Contributions come as pull requests, are squash-merged with the PR title as commit message, and the `pr-title`
   job in `ci.yml` checks that title with the same script.
-- Dependabot (`.github/dependabot.yml`) opens one weekly PR for GitHub Actions updates, titled `ci: ...`, so it passes
+- Dependabot (`.github/dependabot.yml`) opens one weekly PR for GitHub Actions updates, titled `chore(deps): ...`, so it passes
   the title check and triggers no release. The add-in has no Python dependencies besides the standard library and
   Fusion's `adsk`; add a `pip` entry once that changes.
 
