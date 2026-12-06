@@ -1,0 +1,13 @@
+# The add-in uses only the Python standard library and Fusion's adsk modules, so GitHub Actions
+# are the only dependencies. Add a "pip" entry here once a requirements file exists.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
