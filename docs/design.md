@@ -79,8 +79,12 @@ NCExport/                  # folder loaded by Fusion
     reader.py  posts.py  toolpaths.py  nc_programs.py  settings.py
   resources/               # icons
 tools/NCProbe/             # script that records NC Program behavior
+tools/commit_msg.py        # Conventional Commits check (CI and git hook)
 tests/                     # plain unittest
 docs/design.md  docs/usage.md
+.githooks/commit-msg       # local hook, rejects non-conventional commit messages
+.github/workflows/         # ci.yml (commit check, tests, release), pr-title.yml (contributions)
+release-please-config.json  .release-please-manifest.json  CHANGELOG.md (generated)
 ```
 
 Flow: `reader` (Fusion to plain dataclasses) > `planner` (targets, names) > `validation` > `toolpaths` > `nc_programs`.
@@ -90,6 +94,44 @@ NC Program reuse: attribute group `NCExport`, key = setup + folder `operationId`
 under it). Posting passes the top-level folder (or the setup's direct operations and patterns) to `operations`, so
 order, nesting and patterns stay native; `operations` is checked for unexpected active operations. The program name,
 file name, post, output folder and order are set on every export, so changes made by hand in these NC Programs are lost.
+
+## Releases and commit messages
+
+Development is trunk-based: commits go directly to `main`. Releases are made by
+[Release Please](https://github.com/googleapis/release-please) from the commit messages, so **every commit on `main`
+must follow [Conventional Commits](https://www.conventionalcommits.org/)**: `<type>[(scope)][!]: <description>`.
+
+| Type                                                        | Effect on the version               |
+|-------------------------------------------------------------|-------------------------------------|
+| `feat`                                                      | minor (`0.1.0` > `0.2.0`)           |
+| `fix`, `perf`, `revert`                                     | patch (`0.1.0` > `0.1.1`)           |
+| `!` after the type, or a `BREAKING CHANGE:` footer          | minor before 1.0, major from 1.0 on |
+| `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `style` | none, not in the changelog          |
+
+A `Release-As: x.y.z` footer in a commit body forces that version.
+
+Checks, all using the same pattern:
+
+- `tools/commit_msg.py` checks subjects. The local hook `.githooks/commit-msg` rejects a bad message before the
+  commit exists; turn it on once per clone with `git config core.hooksPath .githooks`.
+- The `commits` job in `.github/workflows/ci.yml` checks every subject pushed to `main`. GitHub cannot refuse the
+  push itself, but a failure stops the release jobs, so the commit never reaches a release. Fix it by rewording before
+  more commits pile up, or accept that it is left out of the changelog.
+- Contributions come as pull requests, are squash-merged with the PR title as commit message, and
+  `.github/workflows/pr-title.yml` checks that title.
+
+Flow:
+
+1. Push to `main`. `commits` and the unit tests run.
+2. Release Please opens or updates the release PR `chore(main): release x.y.z`, which bumps `CHANGELOG.md`,
+   `version.txt` and the `version` in `NCExport/NCExport.manifest`.
+3. Merge that PR whenever a release is due. Release Please tags `vx.y.z` and creates the GitHub Release; the `package`
+   job attaches `NCExport-vx.y.z.zip`, which contains the `NCExport` folder.
+
+One-time settings: *Allow GitHub Actions to create and approve pull requests* under *Actions > General* (in the
+organization's settings first, if it is greyed out in the repository); squash merging with the PR title as default
+message. The default workflow permissions can stay read-only, because `ci.yml` grants write access per job. No required status
+checks on `main`: they would block direct pushes, and the release PR (opened with `GITHUB_TOKEN`) starts no workflows.
 
 ## Steps
 

@@ -1,7 +1,7 @@
 {
     "autodeskProduct": "Fusion",
     "type": "addin",
-    "author": "",
+    "author": "Michael Lihs",
     "description": {
         "": "Exports one .nc file per folder per setup."
     },

@@ -7,10 +7,13 @@ See [design.md](design.md) for how it works.
 
 ## Install
 
-1. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins** (Shift+S).
-2. Click **+** and add an existing script or add-in from your device.
-3. Select the `NCExport` folder of this project (the one containing `NCExport.manifest`).
-4. Select **NCExport** in the list and run it.
+1. Download `NCExport-<version>.zip` from the
+   [latest release](https://github.com/die-fraeserei/nc-export-plugin/releases/latest) and unzip it,
+   or clone this repository.
+2. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins** (Shift+S).
+3. Click **+** and add an existing script or add-in from your device.
+4. Select the `NCExport` folder (the one containing `NCExport.manifest`).
+5. Select **NCExport** in the list and run it.
 
 The menu wording differs slightly between Fusion versions.
 After code changes, stop and run the add-in again.

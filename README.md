@@ -26,9 +26,11 @@ among the checked ones, folders by their position in the setup.
 
 ## Getting started
 
-1. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins** (Shift+S).
-2. Click **+**, add the `NCExport` folder of this repository, and run it.
-3. In **Manufacture**, click **NC Export** in the **Actions** panel.
+1. Download `NCExport-<version>.zip` from the
+   [latest release](https://github.com/die-fraeserei/nc-export-plugin/releases/latest) and unzip it.
+2. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins** (Shift+S).
+3. Click **+**, add the unzipped `NCExport` folder, and run it.
+4. In **Manufacture**, click **NC Export** in the **Actions** panel.
 
 Details are in the [usage guide](docs/usage.md).
 
@@ -50,6 +52,10 @@ Details are in the [usage guide](docs/usage.md).
 | [tests/](tests)                             | Unit tests, partly against stand-ins for the Fusion API                               |
 | [tools/NCProbe/](tools/NCProbe)             | Script that records how NC Programs behave in your Fusion version                     |
 | [tools/NCStatusProbe/](tools/NCStatusProbe) | Script that investigates the "out of date" marker of NC Programs                      |
+| [tools/commit_msg.py](tools/commit_msg.py)  | Conventional Commits check, used by CI and the git hook                               |
+| [.githooks/](.githooks)                     | `commit-msg` hook that rejects non-conventional commit messages                       |
+| [.github/workflows/](.github/workflows)     | CI: commit check, unit tests, Release Please, release zip; PR title check             |
+| [LICENSE](LICENSE)                          | MIT license                                                                           |
 
 The probes are development aids. They create NC Programs, so run them on a copy of a document.
 
@@ -59,6 +65,14 @@ The tests need only Python 3.9 or later, not Fusion. Run them in the repository 
 
 ```
 python3 -m unittest discover -s tests -t .
+```
+
+Development is trunk-based on `main`, and every commit message must follow
+[Conventional Commits](https://www.conventionalcommits.org/) (`feat: ...`, `fix: ...`), because releases are generated
+from them ([details](docs/design.md#releases-and-commit-messages)). Turn on the hook that checks this, once per clone:
+
+```
+git config core.hooksPath .githooks
 ```
 
 After changing the add-in, stop and run it again in **Scripts and Add-Ins**.
@@ -80,5 +94,8 @@ the checklists.
 - [ ] **Windows:** untested. Paths and the settings location are written for it, but have not run.
 - [ ] **Fusion for Personal Use:** posting several tools into one file is likely refused. Check
   how the export reports that for operations directly under a setup.
-- [ ] **Release:** add a license and the author to the manifest, tag a version, and decide
-  whether the add-in starts with Fusion (`runOnStartup`).
+- [ ] **Start with Fusion:** decide whether the add-in starts with Fusion (`runOnStartup`).
+
+## License
+
+[MIT](LICENSE)
