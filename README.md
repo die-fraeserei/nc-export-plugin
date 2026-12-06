@@ -7,12 +7,7 @@ It suits a workflow where every **setup** is one way of clamping the part on the
 and every **folder** inside a setup holds the operations of one tool. Each exported file then
 needs exactly one tool, and the numbers tell you the order in which to run them:
 
-```
-1-1-Top-6mm-flat.nc          setup 1, folder 1
-1-2-Top-3mm-ball.nc          setup 1, folder 2
-1-Top.nc                     setup 1, operations directly under the setup
-2-1-Bottom-6mm-flat.nc       setup 2, folder 1
-```
+![overview.png](docs/images/overview.png)
 
 ## What it does
 
