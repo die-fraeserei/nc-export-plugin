@@ -5,7 +5,7 @@
     "description": {
         "": "Exports one .nc file per folder per setup."
     },
-    "version": "0.1.0",
+    "version": "1.0.0",
     "runOnStartup": false,
     "supportedOS": "windows|mac",
     "editEnabled": true
